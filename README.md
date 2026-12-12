@@ -6,6 +6,13 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - 앱: <https://junhojay0102.github.io/c15-printer/>
 - 설치: 안드로이드 크롬에서 위 주소를 연 뒤 메뉴 → **앱 설치**(또는 홈 화면에 추가)
 
+> **배포는 `gh-pages` 브랜치가 소스입니다.** GitHub 저장소 설정상 Pages 가 `gh-pages` 루트를
+> 배포하므로, `main` 에 커밋한 뒤 아래 한 줄로 배포합니다(둘 다 같은 내용이 됩니다).
+>
+> ```bash
+> git push origin main && git push origin main:gh-pages
+> ```
+
 ## 기능
 
 - **오답 라벨**: `labels.json`에 정의된 프리셋 라벨을 골라 미리보기 후 인쇄
@@ -26,8 +33,8 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
   "width": 384, "height": 457, "description": "384×457px · 1-bit 고대비" }
 ```
 
-3. `main`에 푸시하면 앱이 다음에 열릴 때 자동으로 반영됩니다.
-   (서비스 워커가 네트워크 우선이라 따로 캐시를 지울 필요가 없습니다.)
+3. `main` 에 커밋하고 `git push origin main && git push origin main:gh-pages` 로 배포합니다.
+   서비스 워커가 네트워크 우선이라 캐시를 지울 필요 없이 다음에 앱을 열 때 바로 반영됩니다.
 
 배열 순서가 화면 표시 순서이자 "전체 이어 뽑기" 순서입니다.
 
