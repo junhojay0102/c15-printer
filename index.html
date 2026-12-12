@@ -1184,6 +1184,8 @@
       btn.textContent = "복사됨";
     } catch {
       btn.textContent = "복사 실패";
+      // 클립보드가 막힌 브라우저에서는 코드를 화면에 띄워 직접 복사하게 한다
+      if (diagCode) window.prompt("아래 코드를 길게 눌러 직접 복사해 줘", diagCode);
     }
     setTimeout(() => { btn.textContent = old; }, 1600);
   }

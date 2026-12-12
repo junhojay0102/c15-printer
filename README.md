@@ -13,6 +13,9 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 > git push origin main && git push origin main:gh-pages
 > ```
 
+> **버전 올리기**: `index.html` 의 `APP_VERSION`(footer 기본 텍스트 `#app-version`도 같이),
+> `sw.js` 의 `CACHE` 이름(`c15-printer-vN`)을 함께 올려야 브라우저가 새 버전을 즉시 받는다.
+
 ## 기능
 
 - **오답 라벨**: `labels.json`에 정의된 프리셋 라벨을 골라 미리보기 후 인쇄
