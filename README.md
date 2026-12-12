@@ -20,8 +20,10 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **직접 쓰기**: 제목·본문을 입력하면 384px 폭에 맞춰 자동 줄바꿈 + 이진화
 - **이미지**: 사진·캡처를 384px 흑백으로 변환(문서용 이진화 / 사진용 디더링)
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
-- **Web Bluetooth**: `0x51 0x78`(FunPrint/iPrint) 프로토콜로 C15에 직접 전송
-  (Chrome + HTTPS에서만 동작하며, iOS 사파리·인앱 웹뷰는 미지원)
+- **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
+  자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
+- **BLE 진단**: 연결하면 서비스·특성 UUID/속성과 프린터 응답(hex)을 로그에 찍고, 바로 위 영역에서
+  프로토콜을 수동 선택하거나 **로그 복사**로 통째로 보낼 수 있음
 
 ## 새 라벨 추가하기
 
@@ -42,7 +44,8 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 
 | 파일 | 역할 |
 | --- | --- |
-| `index.html` | 앱 화면 + 인쇄 로직 (모든 경로 상대경로) |
+| `index.html` | 앱 화면 + 연결·전송·진단 로그 (모든 경로 상대경로) |
+| `protocol.js` | 프린터 패킷 생성·파싱 (Cat 0x5178 / MXW01 0x2221 / LuckPrinter FF00) |
 | `labels.json` | 프리셋 라벨 목록 (앱이 fetch, 실패 시 내장 목록 사용) |
 | `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |
 | `sw.js` | 서비스 워커 (네트워크 우선 + 캐시 폴백) |

@@ -4,11 +4,12 @@
  *    푸시하면 앱을 다시 열기만 해도 바로 반영된다.
  *  - 오프라인·약전파일 때만 캐시에 있는 마지막 버전을 보여 준다.
  */
-const CACHE = "c15-printer-v1";
+const CACHE = "c15-printer-v2";
 
 const PRECACHE = [
   "./",
   "./index.html",
+  "./protocol.js",
   "./manifest.json",
   "./labels.json",
   "./icon-192.png",
