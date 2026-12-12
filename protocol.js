@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  const PROTO_VERSION = "2026-12-12.1";
+  const PROTO_VERSION = "2026-12-12.2";
 
   /* ---------- CRC-8 (poly 0x07, init 0x00) — 두 계열 공통 ---------- */
   const CRC8_TABLE = new Uint8Array(256);
@@ -171,6 +171,25 @@
     return raster;
   }
 
+  /**
+   * MXW01 전용 래스터 변환.
+   *  하드웨어는 48바이트 한 줄을 x=383(오른쪽) → x=0(왼쪽) 방향으로 스캔하므로
+   *  바이트 순서를 뒤집어야 한다(비트 반전은 하지 않는다).
+   *  line[0] 의 bit0 = x=0(LSB, 왼쪽) → raster[47] = line[0]
+   *  line[47] 의 bit7 = x=383(MSB, 오른쪽) → raster[0]  = line[47]
+   */
+  function mxw01Raster(lines, bytesPerLine) {
+    const bpl = bytesPerLine || ROW_BYTES;
+    const raster = new Uint8Array(lines.length * bpl);
+    for (let row = 0; row < lines.length; row++) {
+      const line = lines[row];
+      if (line.length !== bpl) throw new Error(`행은 ${bpl}바이트여야 해 (지금 ${line.length})`);
+      const off = row * bpl;
+      for (let i = 0; i < bpl; i++) raster[off + (bpl - 1 - i)] = line[i] & 0xff;
+    }
+    return raster;
+  }
+
   function buildMxw01Job(opts) {
     const o = opts || {};
     const lines = (o.lines || []).slice();
@@ -183,7 +202,7 @@
     for (let i = 0; i < feedRows; i++) lines.push(blank);
     while (lines.length < minRows) lines.push(blank);
 
-    const raster = lsbLinesToMsbRaster(lines, ROW_BYTES);
+    const raster = mxw01Raster(lines, ROW_BYTES);
     return {
       init: [
         { name: "0xA1 상태", bytes: Mx.status() },
@@ -330,7 +349,7 @@
     CAT_CMD, MX_CMD,
     ROW_BYTES,
     buildCatJob, buildMxw01Job, buildLuckJob,
-    lsbLinesToMsbRaster, reverseByte, chunkify,
+    lsbLinesToMsbRaster, mxw01Raster, reverseByte, chunkify,
     parseFrames, describeCatStatus, describeFrame, hex
   };
 })(typeof window !== "undefined" ? window : globalThis);

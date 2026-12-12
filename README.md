@@ -25,7 +25,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.12.2` 가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.12.3` 가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -42,6 +42,18 @@ print(json.dumps(data, ensure_ascii=False, indent=2))
 ```
 
 `tools/decode_diag.py` 에 같은 기능을 스크립트로 넣어 두었다 (`python3 tools/decode_diag.py "C15D1...."`).
+
+## MXW01 래스터 방향 (좌우 반전 주의)
+
+MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 오른쪽(`x=383`)에서 왼쪽(`x=0`)으로 스캔한다.
+그래서 `buildMxw01Job()` 은 `mxw01Raster()` 로 **바이트 순서를 뒤집고**(비트 반전은 하지 않음)
+보낸다: `raster[47-i] = line[i]`. `line[0]` 의 bit0 이 `x=0`, `line[47]` 의 bit7 이 `x=383` 이므로
+이렇게 해야 출력이 거울상이 되지 않는다. Cat(`0x5178`)·LuckPrinter(`FF00`) 경로는 기존 방식
+(`lsbLinesToMsbRaster`, 비트 반전) 그대로다.
+
+```bash
+python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
+```
 
 ## 새 라벨 추가하기
 
@@ -64,6 +76,7 @@ print(json.dumps(data, ensure_ascii=False, indent=2))
 | --- | --- |
 | `index.html` | 앱 화면 + 연결·전송 + 진단 코드 생성 (모든 경로 상대경로, 버전은 `APP_VERSION`) |
 | `tools/decode_diag.py` | 앱에서 복사한 `C15D1.` 진단 코드를 JSON으로 푸는 스크립트 |
+| `tools/test_mxw01_raster.py` | MXW01 래스터 방향(좌우 반전) 단위 테스트 — QuickJS로 `protocol.js`를 그대로 불러 검증 |
 | `protocol.js` | 프린터 패킷 생성·파싱 (Cat 0x5178 / MXW01 0x2221 / LuckPrinter FF00) |
 | `labels.json` | 프리셋 라벨 목록 (앱이 fetch, 실패 시 내장 목록 사용) |
 | `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |
