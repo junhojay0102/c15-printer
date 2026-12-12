@@ -351,41 +351,74 @@
     display: block;
   }
 
-  /* BLE 진단 로그 */
-  .diag-head {
+  /* 작은 설정 한 줄 (프로토콜 · 상태 확인) */
+  .mini-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; }
+  .mini-row { display: flex; align-items: center; gap: 8px; }
+  .mini-row label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .mini-row select {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    padding: 7px 9px;
+  }
+  .mini-row .btn { flex-shrink: 0; padding: 7px 11px; font-size: 12.5px; }
+  .mini-meta {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  .diag-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
-  .diag-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-  }
-  .diag-actions .btn { flex: 1; min-width: 92px; padding: 8px 10px; font-size: 12.5px; }
-  .diag-log {
-    margin: 10px 0 0;
-    height: 210px;
-    overflow: auto;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 10px;
-    font-family: "JetBrains Mono", ui-monospace, monospace;
+    gap: 6px;
+    min-width: 0;
     font-size: 11px;
-    line-height: 1.55;
-    white-space: pre-wrap;
-    word-break: break-all;
-    color: var(--text);
-  }
-  .diag-log:empty::before {
-    content: "로그가 여기에 쌓여. 기기 연결 → 인쇄 순서로 확인해 봐.";
     color: var(--muted);
   }
+  .mini-meta .mono-pill { padding: 2px 7px; font-size: 10.5px; flex-shrink: 0; }
+  .mini-meta #diag-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Footer (버전 · 진단 코드) */
+  .app-footer {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 2px;
+    padding: 11px 4px 2px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  @media (min-width: 780px) {
+    .app-footer { justify-content: space-between; }
+  }
+  .foot-left, .foot-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .ver-text {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  .diag-chip {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .diag-chip:hover, .diag-chip:focus-visible { border-color: var(--accent); color: var(--text); }
+  .btn-mini { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
 
   /* Progress */
   .prog-wrap {
@@ -569,34 +602,40 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="diag-head">
-        <h2>BLE 진단</h2>
-        <span id="diag-proto-badge" class="mono-pill">프로토콜: 자동</span>
-      </div>
-      <div class="field" style="margin:0">
-        <label for="opt-protocol">프로토콜 (안 되면 하나씩 바꿔서 다시 인쇄)</label>
+    <div class="card mini-card">
+      <div class="mini-row">
+        <label for="opt-protocol">프로토콜</label>
         <select id="opt-protocol">
           <option value="auto">자동 감지</option>
           <option value="cat">Cat / FunPrint (0x5178)</option>
           <option value="mxw01">MXW01 (0x2221)</option>
           <option value="luck">LuckPrinter (FF00)</option>
         </select>
-      </div>
-      <div class="diag-actions">
         <button id="btn-check" class="btn" type="button">상태 확인</button>
-        <button id="btn-copy-log" class="btn" type="button">로그 복사</button>
-        <button id="btn-clear-log" class="btn" type="button">지우기</button>
       </div>
-      <pre id="diag-log" class="diag-log" aria-live="polite"></pre>
-      <p class="hint">연결하면 서비스·특성 UUID와 프린터 응답(hex)이 여기 찍혀. 인쇄가 안 되면 <b>로그 복사</b>로 통째로 보내 줘.</p>
+      <div class="mini-meta">
+        <span id="diag-proto-badge" class="mono-pill">자동</span>
+        <span id="diag-last">아직 기록 없음 · 연결하면 여기에 남아</span>
+      </div>
     </div>
   </div>
+
+  <footer class="app-footer">
+    <div class="foot-left">
+      <span class="ver-text" id="app-version">v2026.12.12.2</span>
+      <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
+    </div>
+    <div class="foot-right">
+      <button id="btn-copy-diag" class="btn btn-mini" type="button">진단 코드 복사</button>
+    </div>
+  </footer>
 </div>
 
 <script src="./protocol.js"></script>
 <script>
 (() => {
+  const APP_VERSION = "2026.12.12.2";
+  const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
   const $ = (s) => document.querySelector(s);
@@ -1018,20 +1057,149 @@
     if ([...sel.options].some((o) => o.value === saved)) sel.value = saved;
   }
 
-  // ---------- 진단 로그 ----------
-  const logBox = $("#diag-log");
+  // ---------- 진단 기록 ----------
+  // 화면에는 큰 로그창을 두지 않고, 마지막 상태·응답만 조용히 모아 둔다.
+  // 사용자가 '진단 코드 복사'를 누르면 이 기록이 C15D1.<base64url> 한 줄로 압축된다.
   const logLines = [];
-  function logLine(msg) {
+  const diag = {
+    services: [],    // 발견한 GATT 서비스 (축약 UUID)
+    chars: [],       // 발견한 특성 (서비스·특성·속성)
+    rx: [],          // 프린터 알림 hex — 최근 5건만
+    lastPrint: null,
+    lastCheck: null,
+    lastError: null
+  };
+
+  function nowSec() {
     const d = new Date();
-    const t = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
-    logLines.push(`[${t}] ${msg}`);
-    if (logLines.length > 600) logLines.shift();
-    logBox.textContent = logLines.join("\n");
-    logBox.scrollTop = logBox.scrollHeight;
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+  }
+  function logLine(msg) {
+    logLines.push(`[${nowSec()}] ${msg}`);
+    if (logLines.length > 200) logLines.shift();
   }
   function logHex(tag, bytes) { logLine(`${tag} · ${bytes.length}B · ${P.hex(bytes, 64)}`); }
   function errText(e) { if (!e) return "알 수 없는 오류"; return (e.name ? e.name + ": " : "") + (e.message || String(e)); }
   function shortUuid(uuid) { return String(uuid || "").slice(4, 8).toUpperCase() || "-"; }
+  // 16비트 표준 UUID 는 4자리로, 사용자 정의 128비트는 전체로 남긴다(축약 목록)
+  function uuidShort(uuid) {
+    const s = String(uuid || "").toLowerCase();
+    const m = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(s);
+    return m ? m[1].toUpperCase() : (s || "-");
+  }
+
+  // ---------- 진단 코드 (C15D1.<base64url>) ----------
+  // payload(JSON) → deflate-raw → base64url. 압축이 안 되는 브라우저면 무압축(c:"n").
+  // 받은 코드는 Python zlib.decompress(bytes, -15) 로 그대로 풀린다.
+  function b64url(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function deflateRaw(bytes) {
+    if (typeof CompressionStream === "undefined") return null;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch { return null; }
+  }
+  function diagPayload(enc) {
+    const proto = resolveProtocol();
+    const dev = ble.device;
+    const statusEl = $("#ble-status");
+    return {
+      c: enc,
+      v: APP_VERSION,
+      ts: new Date().toISOString(),
+      tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })(),
+      lib: P ? P.PROTO_VERSION : null,
+      ua: navigator.userAgent,
+      proto: { sel: ble.protocol, det: ble.detected, use: proto },
+      dev: dev ? { name: dev.name || "", id: dev.id || "", on: Boolean(ble.server && ble.server.connected) } : null,
+      gatt: { svc: diag.services, chr: diag.chars },
+      ch: {
+        write: writeChar ? uuidShort(writeChar.uuid) : null,
+        data: dataChar ? uuidShort(dataChar.uuid) : null,
+        notify: ble.notifyChars.map((c) => uuidShort(c.uuid))
+      },
+      st: {
+        text: statusEl ? statusEl.textContent : "",
+        n: ble.notifyCount,
+        byte: ble.lastStatus,
+        desc: (ble.lastStatus != null && P) ? P.describeCatStatus(ble.lastStatus) : null
+      },
+      print: diag.lastPrint,
+      check: diag.lastCheck,
+      rx: diag.rx,
+      err: diag.lastError,
+      tail: logLines.slice(-30)
+    };
+  }
+  let diagCode = "";
+  async function buildDiagCode() {
+    let enc = "n";
+    let bytes = null;
+    if (typeof CompressionStream !== "undefined") {
+      const z = await deflateRaw(new TextEncoder().encode(JSON.stringify(diagPayload("d"))));
+      if (z && z.length) { bytes = z; enc = "d"; }
+    }
+    if (!bytes) bytes = new TextEncoder().encode(JSON.stringify(diagPayload(enc)));
+    return DIAG_PREFIX + b64url(bytes);
+  }
+  async function refreshDiagCode() {
+    try {
+      diagCode = await buildDiagCode();
+      const chip = $("#diag-chip");
+      if (!chip) return;
+      const body = diagCode.slice(DIAG_PREFIX.length);
+      chip.textContent = DIAG_PREFIX + (body.length > 10 ? body.slice(0, 10) + "…" : body);
+      chip.title = `진단 코드 ${diagCode.length}자 · 눌러서 복사`;
+    } catch { /* 코드 생성 실패는 화면에 알리지 않는다 */ }
+  }
+  async function copyText(text) {
+    if (!text) throw new Error("빈 문자열");
+    try { await navigator.clipboard.writeText(text); return; } catch {}
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    if (!ok) throw new Error("클립보드 복사 실패");
+  }
+  async function copyDiag() {
+    const btn = $("#btn-copy-diag");
+    const old = btn.textContent;
+    try {
+      await refreshDiagCode();
+      await copyText(diagCode);
+      btn.textContent = "복사됨";
+    } catch {
+      btn.textContent = "복사 실패";
+    }
+    setTimeout(() => { btn.textContent = old; }, 1600);
+  }
+  function renderDiagLast() {
+    const el = $("#diag-last");
+    if (!el) return;
+    const p = diag.lastPrint;
+    const c = diag.lastCheck;
+    if (p) el.textContent = `마지막 인쇄 ${p.t} · ${p.proto} · ${p.rows}행 · 응답 ${p.rx}건`;
+    else if (c) el.textContent = `마지막 확인 ${c.t} · ${c.proto} · 응답 ${c.rx}건`;
+    else el.textContent = "아직 기록 없음 · 연결하면 여기에 남아";
+  }
+  // 진단용(화면에는 안 보임): 콘솔에서 C15D1 코드를 바로 받아볼 때 쓴다.
+  window.__c15DiagCode = () => buildDiagCode();
+  $("#btn-copy-diag").addEventListener("click", copyDiag);
+  $("#diag-chip").addEventListener("click", copyDiag);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   if (!P) {
@@ -1059,7 +1227,7 @@
   }
   function updateProtoBadge() {
     const p = resolveProtocol();
-    $("#diag-proto-badge").textContent = "프로토콜: " + (ble.protocol === "auto" ? `자동 → ${p}` : p);
+    $("#diag-proto-badge").textContent = ble.protocol === "auto" ? `자동 → ${p}` : p;
   }
   function detectProtocol(name) {
     const has = (k) => Boolean(ble.chars[k]);
@@ -1087,6 +1255,8 @@
     if (!v) return;
     const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
     ble.notifyCount++;
+    diag.rx.push({ t: nowSec(), ch: uuidShort(ch.uuid), hex: P.hex(bytes, 40) });
+    if (diag.rx.length > 5) diag.rx.shift();
     const merged = new Uint8Array(ble.rxBuf.length + bytes.length);
     merged.set(ble.rxBuf, 0);
     merged.set(bytes, ble.rxBuf.length);
@@ -1280,6 +1450,8 @@
     ble.notifyChars.forEach((c) => c.removeEventListener("characteristicvaluechanged", onNotify));
     ble.notifyChars = [];
     ble.catWrite = ble.mxData = ble.ffWrite = ble.anyWrite = null;
+    diag.services = [];
+    diag.chars = [];
 
     const services = [];
     const seen = new Set();
@@ -1301,6 +1473,7 @@
     for (const svc of services) {
       const sn = shortUuid(svc.uuid);
       logLine(`서비스 ${sn} ${svc.isPrimary ? "primary" : "secondary"}`);
+      diag.services.push({ s: uuidShort(svc.uuid), p: Boolean(svc.isPrimary) });
       let chars = [];
       try { chars = await svc.getCharacteristics(); }
       catch (e) { logLine(`  └ 특성 조회 실패: ${errText(e)}`); continue; }
@@ -1314,6 +1487,7 @@
         if (props.indicate) tags.push("indicate");
         if (props.read) tags.push("read");
         logLine(`  └ ${cn} ${tags.join("·") || "속성 없음"}`);
+        diag.chars.push({ s: uuidShort(svc.uuid), c: uuidShort(ch.uuid), p: tags.join("·") || "-" });
         const key = ble.chars[cn] ? cn + "@" + sn : cn;
         ble.chars[key] = ch;
       }
@@ -1393,11 +1567,13 @@
       updateProtoBadge();
       setStatus(`연결됨: ${ble.device.name || "C15 프린터"}`, "on");
       $("#btn-connect").textContent = "연결됨";
+      refreshDiagCode();
       return true;
     } catch (err) {
       const msg = errText(err);
       setStatus("실패: " + msg, "");
       logLine("✖ 연결 실패: " + msg);
+      diag.lastError = { t: nowSec(), at: "connect", msg };
       if (/disabled|not supported|security|globals|permission/i.test(msg)) $("#ble-notice").classList.add("show");
       return false;
     }
@@ -1430,41 +1606,14 @@
       await sleep(800);
       const got = ble.notifyCount - before;
       logLine(got ? `상태 확인 응답 ${got}건` : "상태 확인 명령을 보냈지만 이번에는 응답이 없어");
+      diag.lastCheck = { t: nowSec(), proto, rx: got, status: ble.lastStatus };
+      renderDiagLast();
+      refreshDiagCode();
     } catch (e) {
       logLine("✖ 상태 확인 실패: " + errText(e));
+      diag.lastError = { t: nowSec(), at: "check", msg: errText(e) };
+      refreshDiagCode();
     }
-  });
-
-  $("#btn-copy-log").addEventListener("click", async () => {
-    const header = [
-      `C15 BLE 진단 로그 · proto ${P ? P.PROTO_VERSION : "없음"}`,
-      `시각 ${new Date().toISOString()}`,
-      `UA ${navigator.userAgent}`,
-      `프로토콜 선택 ${ble.protocol} → ${resolveProtocol()} (자동 감지 ${ble.detected})`,
-      `기기 ${ble.device ? (ble.device.name || "(이름 없음)") + " / " + ble.device.id : "미연결"}`,
-      "---"
-    ].join("\n");
-    const text = header + "\n" + logLines.join("\n");
-    const btn = $("#btn-copy-log");
-    const old = btn.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      btn.textContent = "복사됨";
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); btn.textContent = "복사됨"; }
-      catch { btn.textContent = "복사 실패"; }
-      ta.remove();
-    }
-    setTimeout(() => { btn.textContent = old; }, 1600);
-  });
-
-  $("#btn-clear-log").addEventListener("click", () => {
-    logLines.length = 0;
-    logBox.textContent = "";
   });
 
   $("#btn-print").addEventListener("click", async () => {
@@ -1481,6 +1630,7 @@
     const proto = resolveProtocol();
     selectChars(proto);
     const before = ble.notifyCount;
+    const t0 = Date.now();
     ble.lastStatus = null;
     ble.paused = false;
     ble.rxBuf = new Uint8Array(0);
@@ -1510,13 +1660,28 @@
         $("#prog-msg").textContent = `전송 완료 · 프린터 응답 ${got}건`;
         setStatus(`연결됨: ${ble.device?.name || "C15 프린터"}`, "on");
       }
+      diag.lastPrint = {
+        t: nowSec(),
+        proto,
+        px: `${canvas.width}x${canvas.height}`,
+        rows: rows.length,
+        energy,
+        feed: feedMode,
+        rx: got,
+        status: ble.lastStatus,
+        noPaper: Boolean(noPaper),
+        ms: Date.now() - t0
+      };
     } catch (err) {
       $("#prog-msg").textContent = "전송 오류: " + errText(err);
       setStatus("오류 발생 · 다시 시도해 줘", "");
       logLine("✖ 전송 오류: " + errText(err));
+      diag.lastError = { t: nowSec(), at: "print", msg: errText(err) };
     } finally {
       printing = false;
       $("#btn-print").disabled = false;
+      renderDiagLast();
+      refreshDiagCode();
     }
   });
 
@@ -1565,6 +1730,8 @@
 
   // ==================== 시작 ====================
   (async () => {
+    const verEl = $("#app-version");
+    if (verEl) verEl.textContent = "v" + APP_VERSION;
     await loadLabels();
     const saved = loadPref("c15_preset", "");
     const valid = (id) => labels.some((l) => l.id === id);
@@ -1573,6 +1740,8 @@
       : labels[0].id;
     selectPreset(start);
     updateProtoBadge();
+    renderDiagLast();
+    refreshDiagCode();
   })();
 })();
 </script>
