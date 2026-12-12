@@ -1421,12 +1421,14 @@
     }
     const proto = resolveProtocol();
     selectChars(proto);
+    const before = ble.notifyCount;
     try {
       const pkt = proto === "mxw01" ? P.Mx.status() : proto === "luck" ? P.Luck.status() : P.Cat.state();
       logHex("▶ 상태 확인 명령", pkt);
       await writeBytes(writeChar, pkt, true);
       await sleep(800);
-      logLine(ble.notifyCount ? `상태 확인 후 알림 누적 ${ble.notifyCount}건` : "상태 확인 명령을 보냈지만 아직 응답이 없어");
+      const got = ble.notifyCount - before;
+      logLine(got ? `상태 확인 응답 ${got}건` : "상태 확인 명령을 보냈지만 이번에는 응답이 없어");
     } catch (e) {
       logLine("✖ 상태 확인 실패: " + errText(e));
     }
