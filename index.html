@@ -1576,6 +1576,7 @@
       setStatus("실패: " + msg, "");
       logLine("✖ 연결 실패: " + msg);
       diag.lastError = { t: nowSec(), at: "connect", msg };
+      refreshDiagCode();
       if (/disabled|not supported|security|globals|permission/i.test(msg)) $("#ble-notice").classList.add("show");
       return false;
     }
