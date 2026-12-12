@@ -527,14 +527,11 @@
       <div id="panel-text" class="panel">
         <div class="field">
           <label for="txt-title">라벨 제목 (선택)</label>
-          <input id="txt-title" type="text" placeholder="예: 공수1 오답 메모" value="오답 메모">
+          <input id="txt-title" type="text" placeholder="예: 공수1 오답 메모" value="">
         </div>
         <div class="field">
           <label for="txt-body">내용 (자동 줄바꿈 · 384px 맞춤)</label>
-          <textarea id="txt-body" placeholder="여기에 적으면 바로 열전사 미리보기가 만들어져.">x² - (k+1)x + k = 0 의 두 근이 모두 음수일 조건:
-1) 판별식 D ≥ 0
-2) 두 근의 합 α + β < 0
-3) 두 근의 곱 αβ > 0</textarea>
+          <textarea id="txt-body" placeholder="여기에 적으면 바로 열전사 미리보기가 만들어져."></textarea>
         </div>
         <div class="range-row"><span>글자 크기</span><span id="lbl-fsize">20px</span></div>
         <input id="txt-fsize" type="range" min="15" max="30" value="20">
@@ -565,10 +562,11 @@
         <div class="field" style="margin:0">
           <label for="opt-darkness">인쇄 농도</label>
           <select id="opt-darkness">
-            <option value="9000">연하게</option>
-            <option value="14000" selected>보통 (권장)</option>
+            <option value="9000">연하게 (선명)</option>
+            <option value="14000" selected>보통</option>
             <option value="19000">진하게</option>
           </select>
+          <div class="hint" style="margin:5px 0 0">MXW01 가열 농도 52 / 68 / 88 · 번지면 <b>연하게</b></div>
         </div>
         <div class="field" style="margin:0">
           <label for="opt-feed">용지 밀기 (C15 권장)</label>
@@ -622,7 +620,8 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.12.3</span>
+      <span class="ver-text" id="app-version">v2026.12.12.4</span>
+      <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
     <div class="foot-right">
@@ -631,10 +630,10 @@
   </footer>
 </div>
 
-<script src="./protocol.js"></script>
+<script src="./protocol.js?v=2026.12.12.4"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.12.3";
+  const APP_VERSION = "2026.12.12.4";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -678,11 +677,11 @@
 
   // labels.json 을 못 받았을 때 쓰는 기본 목록
   const FALLBACK_LABELS = [
-    { id: "label_1", title: "1. 복소수 · 제곱실수 (유사 3문항)", file: "assets/label_1.png", description: "384×457px · 1-bit 고대비" },
-    { id: "label_2", title: "2. 절댓값 · 이차방정식 (유사 3문항)", file: "assets/label_2.png", description: "384×433px · 1-bit 고대비" },
-    { id: "label_3", title: "3. 근과 계수 · 켤레근 (유사 3문항)", file: "assets/label_3.png", description: "384×505px · 1-bit 고대비" },
-    { id: "label_4", title: "4. 접선 · [킬러] 심화 2문항", file: "assets/label_4.png", description: "384×559px · 1-bit 고대비" },
-    { id: "label_5", title: "5. 정답 및 핵심풀이", file: "assets/label_5.png", description: "384×639px · 1-bit 고대비" }
+    { id: "label_1", title: "1. 복소수 · 제곱실수 (유사 3문항)", file: "assets/label_1.png", description: "384×464px · 1-bit 고선명" },
+    { id: "label_2", title: "2. 절댓값 · 이차방정식 (유사 3문항)", file: "assets/label_2.png", description: "384×434px · 1-bit 고선명" },
+    { id: "label_3", title: "3. 근과 계수 · 켤레근 (유사 3문항)", file: "assets/label_3.png", description: "384×524px · 1-bit 고선명" },
+    { id: "label_4", title: "4. 접선 · [킬러] 심화 2문항", file: "assets/label_4.png", description: "384×584px · 1-bit 고선명" },
+    { id: "label_5", title: "5. 정답 및 핵심풀이", file: "assets/label_5.png", description: "384×694px · 1-bit 고선명" }
   ];
 
   // labels.json 의 file 은 저장소 루트 기준("assets/...") → 페이지 기준 상대경로로
@@ -693,7 +692,7 @@
   async function loadLabels() {
     let list = null;
     try {
-      const res = await fetch("./labels.json", { cache: "no-cache" });
+      const res = await fetch("./labels.json", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       list = Array.isArray(data) ? data : (data && data.labels);
@@ -874,9 +873,30 @@
     return out;
   }
 
+  let textCanvasEmpty = false;
+
   function renderTextLabel() {
     const title = $("#txt-title").value.trim();
     const body = $("#txt-body").value;
+    if (!title && !body.trim()) {
+      // 빈 상태: 안내 문구만 그린다(인쇄·저장 대상 아님)
+      textCanvasEmpty = true;
+      canvas.width = WIDTH;
+      canvas.height = 160;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, WIDTH, 160);
+      ctx.fillStyle = "#000";
+      ctx.textAlign = "center";
+      ctx.font = "600 17px Pretendard, sans-serif";
+      ctx.fillText("내용을 입력하면", WIDTH / 2, 68);
+      ctx.fillText("여기에 미리보기가 나와", WIDTH / 2, 94);
+      ctx.font = "500 13px Pretendard, sans-serif";
+      ctx.fillText("제목은 비워도 돼", WIDTH / 2, 122);
+      ctx.textAlign = "left";
+      $("#dim-pill").textContent = `${WIDTH} × 160 px`;
+      return;
+    }
+    textCanvasEmpty = false;
     const fsize = parseInt($("#txt-fsize").value, 10);
     const pad = 16;
     const maxW = WIDTH - pad * 2;
@@ -1010,6 +1030,10 @@
 
   // Save 384px PNG
   $("#btn-save").addEventListener("click", () => {
+    if (activeTab === "text" && textCanvasEmpty) {
+      setStatus("내용을 먼저 입력해 줘", "");
+      return;
+    }
     const a = document.createElement("a");
     a.download = `c15_label_${Date.now()}.png`;
     a.href = canvas.toDataURL("image/png");
@@ -1385,7 +1409,8 @@
   }
 
   async function runMxw01Job(rows, energy) {
-    const intensity = ({ 9000: 70, 14000: 93, 19000: 120 })[energy] || 93;
+    // 열전사지에서 획이 번지지 않도록 낮춘 값 (예전 70/93/120 → 52/68/88)
+    const intensity = ({ 9000: 52, 14000: 68, 19000: 88 })[energy] || 68;
     const job = P.buildMxw01Job({ lines: rows, intensity, feedRows: 80, minRows: 90 });
     ble.mxComplete = false;
     logLine(`▶ MXW01 잡: ${job.totalRows}행(빈 줄 포함) · 농도 ${intensity} · 데이터 ${shortUuid((dataChar || writeChar).uuid)}`);
@@ -1621,6 +1646,10 @@
 
   $("#btn-print").addEventListener("click", async () => {
     if (printing || !P) return;
+    if (activeTab === "text" && textCanvasEmpty) {
+      setStatus("내용을 먼저 입력해 줘", "");
+      return;
+    }
     if (!ble.server || !ble.server.connected || !writeChar) {
       const ok = await connectBLE();
       if (!ok) return;
@@ -1690,6 +1719,14 @@
 
   // ==================== PWA: 서비스 워커 + 설치 ====================
   if ("serviceWorker" in navigator) {
+    // 새 서비스 워커가 제어를 넘겨받으면 한 번만 부드럽게 새 버전으로 다시 연다.
+    // (설치된 PWA가 예전 protocol.js를 물고 있어 인쇄 방향이 안 고쳐지는 문제 방지)
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (swReloaded) return;
+      swReloaded = true;
+      location.reload();
+    });
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((reg) => {
         // 새 버전이 준비되면 바로 활성화해서 라벨 갱신이 바로 반영되게 한다
@@ -1735,6 +1772,10 @@
   (async () => {
     const verEl = $("#app-version");
     if (verEl) verEl.textContent = "v" + APP_VERSION;
+    const engEl = $("#engine-version");
+    if (engEl) {
+      engEl.textContent = "엔진 " + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
+    }
     await loadLabels();
     const saved = loadPref("c15_preset", "");
     const valid = (id) => labels.some((l) => l.id === id);

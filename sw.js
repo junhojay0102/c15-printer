@@ -1,15 +1,19 @@
 /* C15 라벨 프린터 서비스 워커
- * 전략: 네트워크 우선 + 캐시 폴백
- *  - 온라인일 때는 항상 서버에서 새 파일을 받아오므로 labels.json / assets 를 새로
- *    푸시하면 앱을 다시 열기만 해도 바로 반영된다.
+ * 전략: 항상 네트워크 우선 + 캐시 폴백
+ *  - index.html · protocol.js · labels.json 은 `cache: "no-store"` 로 받아
+ *    브라우저 HTTP 캐시(GitHub Pages 의 max-age)에 낡은 사본이 남아도 새 파일을 쓴다.
+ *    (설치된 PWA가 예전 protocol.js 를 계속 물어 인쇄 방향 수정이 안 먹던 문제)
  *  - 오프라인·약전파일 때만 캐시에 있는 마지막 버전을 보여 준다.
  */
-const CACHE = "c15-printer-v4";
+const CACHE = "c15-printer-v5";
+
+// 버전이 바뀔 때 함께 바뀌는 주소(캐시 무효화용). index.html 의 <script> 태그와 맞춘다.
+const CODE_VERSION = "2026.12.12.4";
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./protocol.js",
+  "./protocol.js?v=" + CODE_VERSION,
   "./manifest.json",
   "./labels.json",
   "./icon-192.png",
@@ -20,6 +24,13 @@ const PRECACHE = [
   "./assets/label_4.png",
   "./assets/label_5.png",
 ];
+
+// 항상 최신을 받아야 하는 문서·코드·데이터
+function isFreshOnly(url) {
+  const p = url.pathname;
+  return p.endsWith("/") || p.endsWith(".html") || p.endsWith(".json") ||
+    p.endsWith(".js") || p.endsWith("/sw.js");
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -56,28 +67,24 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-
-      // HTML/JSON 은 최신본 우선(조건부 요청)이라 라벨 목록 갱신이 바로 보인다.
-      const isData = url.pathname.endsWith("/") ||
-        url.pathname.endsWith(".html") ||
-        url.pathname.endsWith(".json");
+      const fresh = isFreshOnly(url);
 
       try {
-        const res = await fetch(req, isData ? { cache: "no-cache" } : undefined);
+        // never: 브라우저 HTTP 캐시도 건너뛰고 서버 응답을 그대로 쓴다.
+        // no-cache: 조건부 요청(ETag)로 최신 여부만 확인.
+        const res = await fetch(req, fresh ? { cache: "no-store" } : { cache: "no-cache" });
         if (res && res.ok) {
           cache.put(req, res.clone()).catch(() => {});
           return res;
         }
-        // 404/500 등은 캐시본이 있으면 캐시로 (예: 오프라인 중 새 라벨 파일 누락)
-        const hit = await cache.match(req, { ignoreSearch: false });
+        const hit = await cache.match(req, { ignoreSearch: true });
         if (hit) return hit;
         return res;
       } catch (err) {
-        const hit = await cache.match(req, { ignoreSearch: false });
+        const hit = await cache.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        // 내비게이션 요청이면 앱 셸이라도 보여 준다
         if (req.mode === "navigate") {
-          const shell = await cache.match("./index.html") || await cache.match("./");
+          const shell = (await cache.match("./index.html")) || (await cache.match("./"));
           if (shell) return shell;
         }
         return new Response("오프라인 상태이고 저장된 사본이 없어.", {

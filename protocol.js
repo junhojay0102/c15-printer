@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  const PROTO_VERSION = "2026-12-12.2";
+  const PROTO_VERSION = "2026-12-12.3";
 
   /* ---------- CRC-8 (poly 0x07, init 0x00) — 두 계열 공통 ---------- */
   const CRC8_TABLE = new Uint8Array(256);

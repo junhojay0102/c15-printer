@@ -13,8 +13,11 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 > git push origin main && git push origin main:gh-pages
 > ```
 
-> **버전 올리기**: `index.html` 의 `APP_VERSION`(footer 기본 텍스트 `#app-version`도 같이),
-> `sw.js` 의 `CACHE` 이름(`c15-printer-vN`)을 함께 올려야 브라우저가 새 버전을 즉시 받는다.
+> **버전 올리기**: 세 곳을 함께 올린다.
+> ① `index.html` 의 `APP_VERSION`(footer 기본 텍스트 `#app-version`도 같이)
+> ② `sw.js` 의 `CACHE`(`c15-printer-vN`)와 `CODE_VERSION`(그리고 `index.html` 의
+> `<script src="./protocol.js?v=...">` — 캐시 무효화용)
+> ③ `protocol.js` 를 고쳤다면 `PROTO_VERSION`(앱 하단 `엔진 …` 에 표시됨)
 
 ## 기능
 
@@ -25,7 +28,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.12.3` 가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.12.4`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -55,6 +58,19 @@ MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 오른쪽(`x=383
 python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
 ```
 
+## 인쇄 농도 (열전사 번짐)
+
+`인쇄 농도` 셀렉트는 프로토콜별로 이렇게 매핑된다.
+
+| UI | MXW01 가열 농도(`0xA2`) | Cat 에너지(`0xAF`) | Luck 밀도 |
+| --- | --- | --- | --- |
+| 연하게 (선명) | 52 | 9000 | 0 |
+| 보통 (기본) | 68 | 14000 | 1 |
+| 진하게 | 88 | 19000 | 2 |
+
+MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서 번져 인접 획과 겹쳐 보여
+52/68/88 로 낮췄다. 흐리면 **진하게**로 한 단계 올리면 된다.
+
 ## 새 라벨 추가하기
 
 1. 폭 **384px**, 1-bit(흑백) PNG를 `assets/`에 추가합니다.
@@ -62,11 +78,23 @@ python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변
 
 ```json
 { "id": "label_6", "title": "6. 새 라벨 제목", "file": "assets/label_6.png",
-  "width": 384, "height": 457, "description": "384×457px · 1-bit 고대비" }
+  "width": 384, "height": 464, "description": "384×464px · 1-bit 고선명" }
 ```
 
 3. `main` 에 커밋하고 `git push origin main && git push origin main:gh-pages` 로 배포합니다.
-   서비스 워커가 네트워크 우선이라 캐시를 지울 필요 없이 다음에 앱을 열 때 바로 반영됩니다.
+   서비스 워커가 `index.html`·`protocol.js`·`labels.json` 을 `no-store` 로 받고, 새 워커가
+   활성화되면(`controllerchange`) 앱이 스스로 한 번 새로고침하므로 캐시를 지울 필요가 없습니다.
+
+> **라벨 이미지는 손으로 그리지 않고 `tools/make_labels.py` 로 만든다.** 384px 네이티브,
+> 좌우 여백 12px(본문 폭 360px), 1-bit(안티앨리어싱 없음), 제목 23px·본문 19px.
+> 문항 텍스트는 이 스크립트의 `LABELS` 데이터에 있으니 문구를 고칠 때는 여기를 고치고 다시 돌린다.
+>
+> ```bash
+> python3 tools/make_labels.py          # assets/label_1~5.png 재생성 + 높이 출력
+> python3 tools/make_labels.py --check  # 저장 없이 폭 초과만 확인
+> ```
+>
+> 높이가 바뀌면 `labels.json` 의 `height` 값도 같이 맞춘다.
 
 배열 순서가 화면 표시 순서이자 "전체 이어 뽑기" 순서입니다.
 
@@ -80,10 +108,11 @@ python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변
 | `protocol.js` | 프린터 패킷 생성·파싱 (Cat 0x5178 / MXW01 0x2221 / LuckPrinter FF00) |
 | `labels.json` | 프리셋 라벨 목록 (앱이 fetch, 실패 시 내장 목록 사용) |
 | `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |
-| `sw.js` | 서비스 워커 (네트워크 우선 + 캐시 폴백) |
+| `sw.js` | 서비스 워커 (HTML/JS/JSON 은 `no-store` 네트워크 우선 + 캐시 폴백) |
 | `assets/label_*.png` | 라벨 이미지 |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 |
 | `tools/make_icons.py` | 아이콘 재생성 스크립트 (Pillow) |
+| `tools/make_labels.py` | 라벨 5장 생성기 (384px 네이티브 · 1-bit · 문항 텍스트 포함) |
 
 ## 아이콘 다시 만들기
 

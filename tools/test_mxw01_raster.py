@@ -61,7 +61,7 @@ def run_cases(ctx, lines_px, label):
   __out.length = 0;
 
   // 0) 버전
-  check("PROTO_VERSION = 2026-12-12.2", P.PROTO_VERSION === "2026-12-12.2", P.PROTO_VERSION);
+  check("PROTO_VERSION = 2026-12-12.3", P.PROTO_VERSION === "2026-12-12.3", P.PROTO_VERSION);
 
   // 1) 헬퍼 직접 검증: 왼쪽 끝 한 픽셀 x=0 -> raster[47] = 0x01
   const left = new Uint8Array(48); left[0] = 0x01;

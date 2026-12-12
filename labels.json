@@ -1,15 +1,15 @@
 {
-  "version": 1,
+  "version": 2,
   "updated": "2026-12-12",
-  "note": "오답 라벨 프리셋 목록. 새 라벨을 추가할 때는 이 파일의 labels 배열에 항목을 넣고 assets/ 에 PNG(폭 384px, 1-bit)를 함께 푸시하면 앱에 자동 반영된다. 배열 순서가 앱 표시 순서이자 '전체 이어 뽑기' 순서다.",
+  "note": "오답 라벨 프리셋 목록. 새 라벨을 추가할 때는 이 파일의 labels 배열에 항목을 넣고 assets/ 에 PNG(폭 384px, 1-bit)를 함께 푸시하면 앱에 자동 반영된다. 배열 순서가 앱 표시 순서이자 '전체 이어 뽑기' 순서다. 이미지는 tools/make_labels.py 로 다시 만든다(384px 네이티브, 좌우 여백 12px).",
   "labels": [
     {
       "id": "label_1",
       "title": "1. 복소수 · 제곱실수 (유사 3문항)",
       "file": "assets/label_1.png",
       "width": 384,
-      "height": 457,
-      "description": "384×457px · 1-bit 고대비",
+      "height": 464,
+      "description": "384×464px · 1-bit 고선명",
       "keywords": ["복소수", "제곱실수", "오답", "라벨"]
     },
     {
@@ -17,8 +17,8 @@
       "title": "2. 절댓값 · 이차방정식 (유사 3문항)",
       "file": "assets/label_2.png",
       "width": 384,
-      "height": 433,
-      "description": "384×433px · 1-bit 고대비",
+      "height": 434,
+      "description": "384×434px · 1-bit 고선명",
       "keywords": ["절댓값", "이차방정식", "오답", "라벨"]
     },
     {
@@ -26,8 +26,8 @@
       "title": "3. 근과 계수 · 켤레근 (유사 3문항)",
       "file": "assets/label_3.png",
       "width": 384,
-      "height": 505,
-      "description": "384×505px · 1-bit 고대비",
+      "height": 524,
+      "description": "384×524px · 1-bit 고선명",
       "keywords": ["근과 계수", "켤레근", "오답", "라벨"]
     },
     {
@@ -35,8 +35,8 @@
       "title": "4. 접선 · [킬러] 심화 2문항",
       "file": "assets/label_4.png",
       "width": 384,
-      "height": 559,
-      "description": "384×559px · 1-bit 고대비",
+      "height": 584,
+      "description": "384×584px · 1-bit 고선명",
       "keywords": ["접선", "킬러", "심화", "오답", "라벨"]
     },
     {
@@ -44,8 +44,8 @@
       "title": "5. 정답 및 핵심풀이",
       "file": "assets/label_5.png",
       "width": 384,
-      "height": 639,
-      "description": "384×639px · 1-bit 고대비",
+      "height": 694,
+      "description": "384×694px · 1-bit 고선명",
       "keywords": ["정답", "핵심풀이", "해설", "라벨"]
     }
   ]
