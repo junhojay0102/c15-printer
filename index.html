@@ -1409,7 +1409,8 @@
     savePref("c15_protocol", e.target.value);
     const proto = resolveProtocol();
     selectChars(proto);
-    logLine(`프로토콜 수동 선택: ${proto}${ble.protocol === "auto" ? " (자동)" : ""}${writeChar ? ` · 쓰기 ${shortUuid(writeChar.uuid)}` : ""}`);
+    const auto = ble.protocol === "auto";
+    logLine(`${auto ? "프로토콜 자동 감지" : "프로토콜 수동 선택"}: ${proto}${writeChar ? ` · 쓰기 ${shortUuid(writeChar.uuid)}` : ""}`);
     updateProtoBadge();
   });
 
