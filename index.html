@@ -685,8 +685,11 @@
   ];
 
   // labels.json 의 file 은 저장소 루트 기준("assets/...") → 페이지 기준 상대경로로
+  // 라벨 이미지가 바뀌면 labels.json 의 version 값을 올린다 → 이미지 주소도 같이 바뀐다.
+  let labelsVersion = "1";
   function assetUrl(file) {
-    return "./" + String(file).replace(/^\.?\//, "");
+    const p = "./" + String(file).replace(/^\.?\//, "");
+    return p + (p.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(labelsVersion);
   }
 
   async function loadLabels() {
@@ -695,6 +698,7 @@
       const res = await fetch("./labels.json", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
+      labelsVersion = String((data && (data.version || data.updated)) || "1");
       list = Array.isArray(data) ? data : (data && data.labels);
       if (!Array.isArray(list)) throw new Error("labels 배열 없음");
     } catch (err) {

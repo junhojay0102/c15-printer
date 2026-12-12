@@ -74,7 +74,8 @@ MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서
 ## 새 라벨 추가하기
 
 1. 폭 **384px**, 1-bit(흑백) PNG를 `assets/`에 추가합니다.
-2. `labels.json`의 `labels` 배열에 항목을 넣습니다.
+2. `labels.json`의 `labels` 배열에 항목을 넣고, **파일 맨 위 `version` 값을 하나 올립니다**
+   (이미지 주소에 `?v=<version>` 이 붙어 브라우저·서비스 워커 캐시를 건너뜁니다).
 
 ```json
 { "id": "label_6", "title": "6. 새 라벨 제목", "file": "assets/label_6.png",
