@@ -1,0 +1,50 @@
+# C15 라벨 프린터
+
+Mertouch **C15** 블루투스 열전사 프린터(58mm / 384도트)로 오답 라벨을 바로 뽑는 웹앱입니다.
+GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
+
+- 앱: <https://junhojay0102.github.io/c15-printer/>
+- 설치: 안드로이드 크롬에서 위 주소를 연 뒤 메뉴 → **앱 설치**(또는 홈 화면에 추가)
+
+## 기능
+
+- **오답 라벨**: `labels.json`에 정의된 프리셋 라벨을 골라 미리보기 후 인쇄
+- **전체 이어 뽑기**: 모든 라벨을 점선 구분선과 함께 한 번에 출력
+- **직접 쓰기**: 제목·본문을 입력하면 384px 폭에 맞춰 자동 줄바꿈 + 이진화
+- **이미지**: 사진·캡처를 384px 흑백으로 변환(문서용 이진화 / 사진용 디더링)
+- **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
+- **Web Bluetooth**: `0x51 0x78`(FunPrint/iPrint) 프로토콜로 C15에 직접 전송
+  (Chrome + HTTPS에서만 동작하며, iOS 사파리·인앱 웹뷰는 미지원)
+
+## 새 라벨 추가하기
+
+1. 폭 **384px**, 1-bit(흑백) PNG를 `assets/`에 추가합니다.
+2. `labels.json`의 `labels` 배열에 항목을 넣습니다.
+
+```json
+{ "id": "label_6", "title": "6. 새 라벨 제목", "file": "assets/label_6.png",
+  "width": 384, "height": 457, "description": "384×457px · 1-bit 고대비" }
+```
+
+3. `main`에 푸시하면 앱이 다음에 열릴 때 자동으로 반영됩니다.
+   (서비스 워커가 네트워크 우선이라 따로 캐시를 지울 필요가 없습니다.)
+
+배열 순서가 화면 표시 순서이자 "전체 이어 뽑기" 순서입니다.
+
+## 파일 구성
+
+| 파일 | 역할 |
+| --- | --- |
+| `index.html` | 앱 화면 + 인쇄 로직 (모든 경로 상대경로) |
+| `labels.json` | 프리셋 라벨 목록 (앱이 fetch, 실패 시 내장 목록 사용) |
+| `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |
+| `sw.js` | 서비스 워커 (네트워크 우선 + 캐시 폴백) |
+| `assets/label_*.png` | 라벨 이미지 |
+| `icon-192.png`, `icon-512.png` | 앱 아이콘 |
+| `tools/make_icons.py` | 아이콘 재생성 스크립트 (Pillow) |
+
+## 아이콘 다시 만들기
+
+```bash
+python3 tools/make_icons.py   # icon-192.png, icon-512.png 재생성
+```
