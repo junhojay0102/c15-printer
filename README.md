@@ -28,7 +28,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.12.4`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.1`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -46,13 +46,16 @@ print(json.dumps(data, ensure_ascii=False, indent=2))
 
 `tools/decode_diag.py` 에 같은 기능을 스크립트로 넣어 두었다 (`python3 tools/decode_diag.py "C15D1...."`).
 
-## MXW01 래스터 방향 (좌우 반전 주의)
+## MXW01 래스터 방향 (그대로 보낸다 — 순서·비트 모두 유지)
 
-MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 오른쪽(`x=383`)에서 왼쪽(`x=0`)으로 스캔한다.
-그래서 `buildMxw01Job()` 은 `mxw01Raster()` 로 **바이트 순서를 뒤집고**(비트 반전은 하지 않음)
-보낸다: `raster[47-i] = line[i]`. `line[0]` 의 bit0 이 `x=0`, `line[47]` 의 bit7 이 `x=383` 이므로
-이렇게 해야 출력이 거울상이 되지 않는다. Cat(`0x5178`)·LuckPrinter(`FF00`) 경로는 기존 방식
-(`lsbLinesToMsbRaster`, 비트 반전) 그대로다.
+MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 **왼쪽(`byte 0`) → 오른쪽(`byte 47`) 순서**로 받고,
+바이트 안에서도 **bit0 이 왼쪽 픽셀(LSB-first)** 이다. `buildRows()` 가 이미 `row[0]`=왼쪽,
+`1 << 0`=`x=0`(왼쪽) 으로 만들므로 `mxw01Raster()` 는 **바이트 순서도 비트도 뒤집지 않고
+`line[i]` 를 그대로 복사**한다(`raster[i] = line[i]`).
+
+- `v2026.12.12.3`~`.4`: 바이트 순서만 뒤집어(`raster[47-i] = line[i]`) 글자 모양은 맞았지만 문장이
+  오른쪽→왼쪽으로 찍혔다(사진으로 확인). 그 전 `v2026.12.12.2` 는 반대로 비트만 반전해 거울상이 됐다.
+- Cat(`0x5178`)·LuckPrinter(`FF00`) 경로는 기존 방식(`lsbLinesToMsbRaster`, 비트 반전) 그대로다.
 
 ```bash
 python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)

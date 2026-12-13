@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  const PROTO_VERSION = "2026-12-12.3";
+  const PROTO_VERSION = "2026-12-13.1";
 
   /* ---------- CRC-8 (poly 0x07, init 0x00) — 두 계열 공통 ---------- */
   const CRC8_TABLE = new Uint8Array(256);
@@ -173,10 +173,14 @@
 
   /**
    * MXW01 전용 래스터 변환.
-   *  하드웨어는 48바이트 한 줄을 x=383(오른쪽) → x=0(왼쪽) 방향으로 스캔하므로
-   *  바이트 순서를 뒤집어야 한다(비트 반전은 하지 않는다).
-   *  line[0] 의 bit0 = x=0(LSB, 왼쪽) → raster[47] = line[0]
-   *  line[47] 의 bit7 = x=383(MSB, 오른쪽) → raster[0]  = line[47]
+   *  하드웨어는 48바이트 한 줄을 왼쪽(byte 0) → 오른쪽(byte 47) 순서로 받고,
+   *  바이트 안에서도 bit0 = 왼쪽 픽셀(LSB-first) 이다.
+   *  (jeremy46231/MXW01-catprinter, MATTAM540/mxw01-esp32c3, opentlp/catprinter-v5x,
+   *   brucespang/pawprint 공개 구현과 같은 규칙)
+   *  buildRows() 가 이미 row[0]=왼쪽, 1<<0=x=0(왼쪽) 으로 만들므로
+   *  **바이트 순서도 비트도 뒤집지 않고 line[i] 를 그대로 복사**한다.
+   *  line[i] 의 bit0 = x=i*8+0(왼쪽) → raster[i] 의 bit0
+   *  line[47] 의 bit7 = x=383(오른쪽) → raster[47] 의 bit7
    */
   function mxw01Raster(lines, bytesPerLine) {
     const bpl = bytesPerLine || ROW_BYTES;
@@ -185,7 +189,7 @@
       const line = lines[row];
       if (line.length !== bpl) throw new Error(`행은 ${bpl}바이트여야 해 (지금 ${line.length})`);
       const off = row * bpl;
-      for (let i = 0; i < bpl; i++) raster[off + (bpl - 1 - i)] = line[i] & 0xff;
+      for (let i = 0; i < bpl; i++) raster[off + i] = line[i] & 0xff;
     }
     return raster;
   }

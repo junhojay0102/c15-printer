@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""MXW01 래스터 방향(좌우 반전) 단위 테스트
+"""MXW01 래스터 순서(바이트·비트 LSB-first) 단위 테스트
 
-protocol.js 의 buildMxw01Job()/mxw01Raster() 가 만든 래스터를 실제 MXW01
-하드웨어 스캔 방향(x=383 → x=0)으로 되짚어 픽셀을 복원하고, 원본 행과
-같은지 비교한다. QuickJS 로 protocol.js 를 그대로 불러 돌린다.
+protocol.js 의 mxw01Raster()/buildMxw01Job() 가 만든 래스터가
+- 48바이트 한 줄을 왼쪽(byte 0) → 오른쪽(byte 47) 순서로,
+- 바이트 안에서도 bit0 = 왼쪽 픽셀(LSB-first) 로
+원본 행(line[i])을 **그대로**(순서·비트 반전 없음) 담는지 검증한다.
+QuickJS 로 protocol.js 를 그대로 불러 돌린다.
 
     python3 tools/test_mxw01_raster.py
 
 asset PNG 가 있으면 실제 라벨(labels.json 의 자산) 한 장도 통째로 검증한다.
 """
+
 import json
 import pathlib
 import sys
@@ -31,13 +34,11 @@ var rowsFromPixels = function (rowsPx) {
   });
 };
 
-// MXW01 하드웨어: 래스터 48바이트를 x=383 에서 x=0 방향으로 스캔한다고 가정하고
-// (raster[i] 가 47-i 번째 바이트 그룹, 비트는 LSB=왼쪽) 픽셀 집합을 복원한다.
+// MXW01 하드웨어 실제 규칙: byte i = x=8i..8i+7, bit b(LSB-first) = 왼쪽부터.
 var pixelsFromRaster = function (rasterRow) {
   const out = [];
   for (let i = 0; i < 48; i++) {
-    const base = (47 - i) * 8;
-    for (let b = 0; b < 8; b++) if (rasterRow[i] & (1 << b)) out.push(base + b);
+    for (let b = 0; b < 8; b++) if (rasterRow[i] & (1 << b)) out.push(i * 8 + b);
   }
   return out.sort((a, b) => a - b);
 };
@@ -61,51 +62,83 @@ def run_cases(ctx, lines_px, label):
   __out.length = 0;
 
   // 0) 버전
-  check("PROTO_VERSION = 2026-12-12.3", P.PROTO_VERSION === "2026-12-12.3", P.PROTO_VERSION);
+  check("PROTO_VERSION = 2026-12-13.1", P.PROTO_VERSION === "2026-12-13.1", P.PROTO_VERSION);
 
-  // 1) 헬퍼 직접 검증: 왼쪽 끝 한 픽셀 x=0 -> raster[47] = 0x01
+  // 1) 왼쪽 끝 한 픽셀 x=0 → raster[0] = 0x01 (byte 0, bit0)
   const left = new Uint8Array(48); left[0] = 0x01;
   let r = P.mxw01Raster([left], 48);
-  check("x=0 한 점 → raster[47]=0x01", r[47] === 0x01 && r.reduce((a, b) => a + b, 0) === 1, P.hex(r));
+  check("x=0 한 점 → raster[0]=0x01", r[0] === 0x01 && r.reduce((a, b) => a + b, 0) === 1, P.hex(r));
 
-  // 2) 오른쪽 끝 한 픽셀 x=383 -> raster[0] = 0x80
+  // 2) 오른쪽 끝 한 픽셀 x=383 → raster[47] = 0x80 (byte 47, bit7)
   const right = new Uint8Array(48); right[47] = 0x80;
   r = P.mxw01Raster([right], 48);
-  check("x=383 한 점 → raster[0]=0x80", r[0] === 0x80 && r.reduce((a, b) => a + b, 0) === 0x80, P.hex(r));
+  check("x=383 한 점 → raster[47]=0x80", r[47] === 0x80 && r.reduce((a, b) => a + b, 0) === 0x80, P.hex(r));
 
-  // 3) 가운데 바이트 그룹: line[1]=0x02 (x=9) -> raster[46]=0x02
+  // 3) 가운데 바이트 그룹: line[1]=0x02 (x=9) → raster[1]=0x02 (자리 그대로)
   const mid = new Uint8Array(48); mid[1] = 0x02;
   r = P.mxw01Raster([mid], 48);
-  check("x=9 → raster[46]=0x02", r[46] === 0x02, P.hex(r));
+  check("x=9 → raster[1]=0x02", r[1] === 0x02, P.hex(r));
 
-  // 4) 비트 반전을 하지 않아야 한다(바이트 값을 그대로 옮김)
+  // 4) byte index 와 bit 값이 그대로 (순서 반전·비트 반전 모두 없음)
   const pat = new Uint8Array(48); pat[0] = 0xa5; pat[47] = 0x5a;
   r = P.mxw01Raster([pat], 48);
-  check("바이트 값 보존(raster[47]=0xA5, raster[0]=0x5A)", r[47] === 0xa5 && r[0] === 0x5a, P.hex(r));
+  check("바이트 값·자리 보존(raster[0]=0xA5, raster[47]=0x5A)",
+    r[0] === 0xa5 && r[47] === 0x5a, P.hex(r));
 
-  // 5) buildMxw01Job 전체 경로 + 여러 행
-  const rowsPx = JSON.parse(__lines);
-  const rows = rowsFromPixels(rowsPx);
-  const job = P.buildMxw01Job({ lines: rows, feedRows: 0, minRows: 0 });
+  // 5) 헬퍼 출력 == 입력 행 그대로 (byte-for-byte identity)
+  const rowsPx0 = JSON.parse(__lines);
+  const rows0 = rowsFromPixels(rowsPx0);
+  const flat0 = P.mxw01Raster(rows0, 48);
+  let identical = flat0.length === rows0.length * 48;
+  for (let i = 0; identical && i < flat0.length; i++) {
+    if (flat0[i] !== rows0[Math.floor(i / 48)][i % 48]) identical = false;
+  }
+  check("래스터 = 입력 행 바이트 그대로 (무변환)", identical, flat0.length + "B");
+
+  // 6) buildMxw01Job 전체 경로 + 여러 행: 하드웨어 규칙으로 되읽으면 원본 픽셀
+  const job = P.buildMxw01Job({ lines: rows0, feedRows: 0, minRows: 0 });
   const flat = [];
   for (const c of job.rasterChunks) for (let i = 0; i < c.length; i++) flat.push(c[i]);
-  check("래스터 길이 = 행수×48", flat.length === rows.length * 48 && job.totalRows === rows.length, flat.length + "B / " + job.totalRows + "행");
-  let mirrored = 0, exact = 0;
-  for (let row = 0; row < rows.length; row++) {
+  check("래스터 길이 = 행수×48", flat.length === rows0.length * 48 && job.totalRows === rows0.length,
+    flat.length + "B / " + job.totalRows + "행");
+
+  let exact = 0, oldGroupFlip = 0, oldBitMirror = 0;
+  for (let row = 0; row < rows0.length; row++) {
     const rr = flat.slice(row * 48, row * 48 + 48);
     const got = pixelsFromRaster(rr);
-    const want = rowsPx[row].slice().sort((a, b) => a - b);
+    const want = rowsPx0[row].slice().sort((a, b) => a - b);
     if (JSON.stringify(got) === JSON.stringify(want)) exact++;
-    // 예전 방식(비트 반전, 바이트 순서 유지)이라면 어떻게 보이는지 = 거울상
-    const old = P.lsbLinesToMsbRaster([rows[row]], 48);
-    const oldPx = pixelsFromRaster(old);
-    const mirror = want.map((x) => 383 - x).sort((a, b) => a - b);
-    if (JSON.stringify(oldPx) === JSON.stringify(mirror)) mirrored++;
-  }
-  check("모든 행이 원본 픽셀과 일치", exact === rows.length, exact + "/" + rows.length + "행");
-  check("참고: 예전 방식은 정확히 좌우 거울상", mirrored === rows.length, mirrored + "/" + rows.length + "행");
 
-  // 6) 행 개수 부족분 패딩(minRows)·급지(feedRows)는 빈 행이어야 한다
+    // 참고 1) v2026.12.12.3~.4 방식(바이트 순서만 반전) = 8px 그룹 순서 반전
+    //        → 글자 모양은 그대로, 문장만 오른쪽→왼쪽 (사진에서 확인된 증상)
+    const rev = new Uint8Array(48);
+    for (let i = 0; i < 48; i++) rev[47 - i] = rows0[row][i];
+    const revPx = pixelsFromRaster(rev);
+    const groupFlip = want.map((x) => (47 - Math.floor(x / 8)) * 8 + (x % 8)).sort((a, b) => a - b);
+    if (JSON.stringify(revPx) === JSON.stringify(groupFlip)) oldGroupFlip++;
+
+    // 참고 2) v2026.12.12.2 방식(비트만 반전) = 바이트 안에서만 좌우 반전
+    const bitPx = pixelsFromRaster(P.lsbLinesToMsbRaster([rows0[row]], 48));
+    const byteMirror = want.map((x) => (Math.floor(x / 8) * 8) + (7 - (x % 8))).sort((a, b) => a - b);
+    if (JSON.stringify(bitPx) === JSON.stringify(byteMirror)) oldBitMirror++;
+  }
+  check("모든 행이 원본 픽셀과 일치", exact === rows0.length, exact + "/" + rows0.length + "행");
+  check("참고: 예전(.3/.4) 방식은 8px 그룹 순서만 반전", oldGroupFlip === rows0.length,
+    oldGroupFlip + "/" + rows0.length + "행");
+  check("참고: 그 전(.2) 방식은 바이트 안에서만 반전", oldBitMirror === rows0.length,
+    oldBitMirror + "/" + rows0.length + "행");
+
+  // 7) 문장 순서: 왼쪽에 그린 글자 뭉치가 오른쪽으로 밀리지 않았는지
+  const blk = (x0, x1) => { const row = new Uint8Array(48); for (let x = x0; x <= x1; x++) row[Math.floor(x / 8)] |= (1 << (x % 8)); return row; };
+  const ab = P.mxw01Raster([blk(0, 31), blk(64, 95)], 48);
+  const firstPx = pixelsFromRaster(ab.slice(0, 48));
+  const secondPx = pixelsFromRaster(ab.slice(48, 96));
+  check("왼쪽 뭉치(x0~31)가 왼쪽에 남음", firstPx[0] === 0 && firstPx[firstPx.length - 1] === 31,
+    firstPx[0] + ".." + firstPx[firstPx.length - 1]);
+  check("오른쪽 뭉치(x64~95)가 오른쪽에 남음", secondPx[0] === 64 && secondPx[secondPx.length - 1] === 95,
+    secondPx[0] + ".." + secondPx[secondPx.length - 1]);
+
+  // 8) 행 개수 부족분 패딩(minRows)·급지(feedRows)는 빈 행이어야 한다
   const job2 = P.buildMxw01Job({ lines: [left], feedRows: 3, minRows: 10 });
   check("패딩 포함 행 수 10", job2.totalRows === 10, job2.totalRows);
   const flat2 = [];
@@ -114,7 +147,7 @@ def run_cases(ctx, lines_px, label):
   for (let i = 48; i < job2.totalRows * 48; i++) if (flat2[i] !== 0) blankOk = false;
   check("빈 패딩 행은 전부 0", blankOk);
 
-  // 7) Cat 쪽은 그대로(비트 반전 유지) — 건드리지 않았는지 확인
+  // 9) Cat 쪽은 그대로(행 바이트 무변환) — 건드리지 않았는지 확인
   const catJob = P.buildCatJob({ lines: [left], feedMode: "cmd" });
   const rowStep = catJob.steps.find((s) => /0xA2 행 1/.test(s.name));
   let catSame = !!rowStep;
