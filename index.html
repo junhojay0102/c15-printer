@@ -1937,6 +1937,7 @@
       `1장당 예상 <b>${m.krw}원</b>(세금 포함 · 환율 약 ${RESTORE.USD_KRW}원/$) · 이 기기 ${mu.n}회 · 누적 약 ${mu.krw}원` +
       `<br>단가 확인(2026-12-13): ${UNIT_NOTE[m.id] || ""} · 실제 청구는 제공자 대시보드 기준`;
     updateModelInfoCard(m);
+    updateUsageText();
     const falBlock = $("#ai-fal-balance-block");
     if (falBlock) falBlock.hidden = m.provider !== "fal";
   }
@@ -1996,8 +1997,13 @@
     const el = $("#ai-restore-usage");
     if (!el) return;
     const u = RESTORE.loadUsage(storage);
+    const m = RESTORE.modelById($("#ai-restore-model").value);
     const parts = [`이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`];
     if (u.falCount) parts.push(`그중 fal.ai ${u.falCount}회 · 약 ${u.falKrw}원`);
+    if (m.provider !== "fal") {
+      el.innerHTML = parts.join("<br>");
+      return;
+    }
     const rawBase = loadPref(FAL_BASE_USD, "");
     const baseUsd = Number(rawBase);
     if (rawBase !== "" && isFinite(baseUsd) && baseUsd >= 0) {
