@@ -754,6 +754,7 @@ def file_checks(results):
     results.append(("유료 키 필요 안내", "유료 API 키 설정 필요" in html, ""))
     results.append(("DeepInfra·fal 키는 localStorage", "c15_deepinfra_key" in html and "c15_fal_key" in html, ""))
     results.append(("fal 잔액 표시·충전 링크", 'id="ai-fal-balance-text"' in html and "fal.ai/dashboard/billing" in html, ""))
+    results.append(("fal 잔액은 fal 모델에서만", 'id="ai-fal-balance-block"' in html and 'falBlock.hidden = m.provider !== "fal"' in html, ""))
     results.append(("fal 잔액 수동 입력", 'id="ai-fal-baseline"' in html and "c15_fal_baseline_usd" in html, ""))
     results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html, ""))
     results.append(("복원 실행 전 확인창", "유료 AI 복원을 실행할까" in html, ""))
