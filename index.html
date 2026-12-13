@@ -1062,9 +1062,11 @@
 
     const bodyLines = body ? wrapLines(body, maxW, bodyFont) : [];
     const hintLines = hint ? wrapLines(hint, maxW, hintFont) : [];
+    const titleLines = title ? wrapLines(title, maxW, titleFont) : [];
+    const titleLineH = Math.round(fsize * 1.25);
 
     let h = pad * 2 + bodyLines.length * lineH;
-    if (title) h += Math.round(fsize * 1.3) + 14;
+    if (titleLines.length) h += titleLines.length * titleLineH + 14;
     if (hintLines.length) h += 18 + 14 + hintLines.length * hintLineH;
     h = Math.max(h, 96);
 
@@ -1077,10 +1079,12 @@
     ctx.textAlign = "left";
 
     let y = pad;
-    if (title) {
+    if (titleLines.length) {
       ctx.font = titleFont;
-      ctx.fillText(title, pad, y);
-      y += Math.round(fsize * 1.3);
+      for (const ln of titleLines) {
+        ctx.fillText(ln, pad, y);
+        y += titleLineH;
+      }
       dashedLine(pad, y, WIDTH - pad);
       y += 12;
     }
@@ -1212,7 +1216,10 @@
     const quiet = 4;
     const n = qr.size + quiet * 2;
     const pad = 12;
-    const titleH = title ? 28 : 0;
+    const titleFont = "800 17px Pretendard, sans-serif";
+    ctx.font = titleFont;
+    const titleLines = title ? wrapLines(title, WIDTH - pad * 2, titleFont).slice(0, 2) : [];
+    const titleH = titleLines.length ? titleLines.length * 20 + 8 : 0;
     const maxScale = Math.floor((WIDTH - pad * 2) / n);
     let scale = sizeMode === "large" ? maxScale : Math.min(5, maxScale);
     if (scale < 2) scale = Math.max(1, maxScale);
@@ -1227,18 +1234,17 @@
     ctx.textAlign = "left";
 
     const drawTitle = (y) => {
-      if (!title) return;
-      ctx.font = "800 17px Pretendard, sans-serif";
-      const lines = wrapLines(title, WIDTH - pad * 2, ctx.font).slice(0, 2);
-      lines.forEach((ln, i) => {
+      if (!titleLines.length) return;
+      ctx.font = titleFont;
+      titleLines.forEach((ln, i) => {
         const tw = ctx.measureText(ln).width;
         ctx.fillText(ln, Math.round((WIDTH - tw) / 2), y + i * 20);
       });
     };
 
-    const qrY = pad + (title && titlePos === "top" ? titleH : 0);
-    if (title && titlePos === "top") drawTitle(pad);
-    if (title && titlePos === "bottom") drawTitle(pad + side);
+    const qrY = pad + (titleLines.length && titlePos === "top" ? titleH : 0);
+    if (titleLines.length && titlePos === "top") drawTitle(pad);
+    if (titleLines.length && titlePos === "bottom") drawTitle(pad + side);
 
     const x0 = Math.round((WIDTH - side) / 2);
     for (let y = 0; y < qr.size; y++) {
@@ -1247,7 +1253,7 @@
         ctx.fillRect(x0 + (x + quiet) * scale, qrY + (y + quiet) * scale, scale, scale);
       }
     }
-    $("#qr-info").textContent = `버전 ${qr.version} · ${qr.size}×${qr.size} · 모듈 ${scale}px`;
+    $("#qr-info").textContent = `버전 ${qr.version} · ${qr.size}×${qr.size} · 모듈 ${scale}px` + (scale < 2 ? " · 내용이 길어 스캔이 어려울 수 있어" : "");
     canvasPrintable = true;
     updateDim();
   }
