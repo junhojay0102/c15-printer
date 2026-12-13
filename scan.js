@@ -308,15 +308,23 @@
       }
       bin = floydSteinberg(gray, w, h);
     } else if (mode === "pencil") {
-      gray = contrastStretch(gray, 1, 1);
+      // 강한 대비로 연한 샤프·형광펜을 날린다. 전역 대비 확장은 그림자까지 검게 만드므로 쓰지 않고,
+      // 전역 기준 + 국소 평균보다 확실히 어두운 픽셀 조건을 함께 건다.
       const thresh = 205 - strength * 0.95; // 강도 100 → 110, 0 → 205
-      bin = globalBinary(gray, thresh);
+      const global = globalBinary(gray, thresh);
+      const block = Math.max(9, (Math.round(Math.min(w, h) / 12) | 1));
+      const local = adaptiveBinary(gray, w, h, block, 8, 35);
+      bin = new Uint8Array(gray.length);
+      for (let i = 0; i < bin.length; i++) {
+        bin[i] = (global[i] === 0 && (local[i] === 0 || gray[i] < 35)) ? 0 : 255;
+      }
       bin = despeckle(bin, w, h, 2);
     } else {
-      gray = contrastStretch(gray, 2, 1);
+      // 문서 스캔: 전역 대비 확장은 그림자를 통째로 검게 만들 수 있어 쓰지 않는다.
+      // 국소 평균으로 조명을 따라가며 이진화하고, 진짜 검은 잉크(아주 어두운 값)만 따로 살린다.
       const block = Math.max(9, (Math.round(Math.min(w, h) / 12) | 1));
-      const offset = 3 + strength * 0.17;   // 강도 100 → 20
-      const floor = Math.min(60, Math.round(otsu(gray) * 0.35));
+      const offset = 5 + strength * 0.1;    // 강도 100 → 15
+      const floor = 40;
       bin = adaptiveBinary(gray, w, h, block, offset, floor);
       bin = despeckle(bin, w, h, 1);
     }
