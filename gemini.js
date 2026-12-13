@@ -6,8 +6,9 @@
   "use strict";
 
   const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
-  const DEFAULT_MODEL = "gemini-2.5-flash-lite";
-  const MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+  // 2026-12-13 기준 활성 무료 티어 모델. 2.5 Flash 계열은 2026-10-20 은퇴(no longer available).
+  const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+  const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-flash-latest"];
 
   const PROBLEM_PROMPT = [
     "너는 한국 수학 문제집 사진을 라벨로 다시 뽑는 도우미야.",
@@ -56,12 +57,16 @@
     if (o.imageBase64) {
       parts.push({ inline_data: { mime_type: o.mime || "image/png", data: String(o.imageBase64) } });
     }
+    // Gemini 3.x(3.1/3.5/3.6) 호환:
+    //  - temperature·topP·topK 는 deprecated(무시되고, 다음 세대엔 400). 보내지 않는다.
+    //  - thinkingConfig(thinking_budget)도 보내지 않는다. 3.x 는 thinkingLevel 이고
+    //    둘을 같이 보내면 400 INVALID_ARGUMENT. 3.5 Flash-Lite 기본값(MINIMAL)이
+    //    JSON 추출에 적합하다.
+    //  - responseMimeType: "application/json" 은 그대로 지원된다.
     return {
       contents: [{ role: "user", parts }],
       generationConfig: {
-        temperature: 0.2,
-        topP: 0.9,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
         responseMimeType: "application/json"
       }
     };
@@ -195,13 +200,16 @@
         return "Gemini API 키가 올바르지 않은 것 같아. aistudio.google.com/apikey 에서 키를 다시 확인해 줘."
           + tail;
       }
+      if (/no longer available|not found|deprecated|not supported|unsupported/i.test(detail)) {
+        return "이 모델은 지금 쓸 수 없어(모델이 바뀌었을 수 있어). 다른 모델도 자동으로 시도했지만 모두 실패했어." + tail;
+      }
       return "Gemini 요청 형식이 맞지 않았어. 사진을 다시 올려서 한 번 더 시도해 줘." + tail;
     }
     if (status === 401 || status === 403) {
-      return "이 API 키로는 Gemini를 쓸 수 없어(권한·지역 제한). AI Studio에서 새 키를 만들어 봐." + tail;
+      return "이 API 키로는 이 모델을 쓸 수 없어(권한·지역 제한). AI Studio에서 새 키를 만들어 봐." + tail;
     }
     if (status === 404) {
-      return "이 모델 이름을 찾지 못했어. 모델을 gemini-2.5-flash-lite 로 바꿔서 다시 시도해 줘." + tail;
+      return "이 모델 이름을 찾지 못했어(은퇴·개편). 다른 모델로도 안 돼서 멈췄어. 잠시 뒤 다시 시도해 줘." + tail;
     }
     if (status === 429) {
       return "Gemini 무료 사용량(분당·일일 한도)을 넘었어. 1~2분 뒤에 다시 시도해 줘." + tail;
@@ -213,8 +221,13 @@
     return "Gemini 오류(" + status + ")." + tail;
   }
 
-  function isModelError(status) {
-    return status === 404;
+  /** 다시 다른 모델로 시도할 만한 오류인지 (모델 은퇴·이름 변경·권한/한도) */
+  const MODEL_SWITCH_RE = /no longer available|not found|deprecated|not supported|unsupported|permission|does not have access/i;
+
+  function isModelError(status, detail) {
+    if (status === 404) return true;
+    if (status === 400 || status === 403 || status === 410) return MODEL_SWITCH_RE.test(String(detail || ""));
+    return false;
   }
 
   async function request(opts) {
@@ -238,6 +251,8 @@
     if (!res.ok) {
       const err = new Error(errorMessage(res.status, text));
       err.status = res.status;
+      err.detail = bodyMessage(res.status, text);
+      err.body = text;
       throw err;
     }
     let payload;
@@ -260,7 +275,7 @@
         return { ...r, fallback: model !== first, tried: model };
       } catch (e) {
         lastErr = e;
-        const retryable = isModelError(e.status) || e.status === 429;
+        const retryable = isModelError(e.status, e.detail) || e.status === 429;
         if (!retryable) throw e;
       }
     }
@@ -270,6 +285,6 @@
   root.C15Gemini = {
     API_BASE, DEFAULT_MODEL, MODELS,
     buildPrompt, makeBody, endpoint, extractText, firstJsonObject,
-    parseResult, parseWordsResult, errorMessage, request, requestWithFallback
+    parseResult, parseWordsResult, errorMessage, isModelError, request, requestWithFallback
   };
 })(typeof window !== "undefined" ? window : globalThis);

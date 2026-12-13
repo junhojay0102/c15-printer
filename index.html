@@ -583,11 +583,44 @@
             </div>
           </div>
         </details>
+        <details id="ai-keys-backup" class="key-panel">
+          <summary>🔐 키 백업·불러오기 (비밀번호 암호화)</summary>
+          <div class="key-body">
+            <div id="keys-repo-status" class="key-status">저장소 백업 파일 확인 중…</div>
+            <div id="keys-repo-load-row" class="input-row" hidden>
+              <input id="keys-repo-pw" type="password" autocomplete="current-password" spellcheck="false" placeholder="백업 비밀번호 (10자 이상)">
+              <button id="keys-repo-load" class="btn" type="button">불러오기</button>
+            </div>
+            <div class="sub-head">암호문 직접 붙여넣기</div>
+            <textarea id="keys-paste" class="short" spellcheck="false" placeholder='{"v":1,"alg":"PBKDF2-SHA256-600000/AES-256-GCM","salt":"…","iv":"…","ct":"…"}'></textarea>
+            <div class="input-row">
+              <input id="keys-paste-pw" type="password" autocomplete="current-password" spellcheck="false" placeholder="비밀번호">
+              <button id="keys-paste-load" class="btn" type="button">복호화해서 불러오기</button>
+            </div>
+            <div class="sub-head">백업 파일 만들기 <small>이 기기에 저장된 키 전부</small></div>
+            <div class="input-row">
+              <input id="keys-backup-pw" type="password" autocomplete="new-password" spellcheck="false" placeholder="새 비밀번호 (10자 이상)">
+              <button id="keys-backup-eye" class="btn btn-mini" type="button">보기</button>
+            </div>
+            <div class="input-row">
+              <input id="keys-backup-pw2" type="password" autocomplete="new-password" spellcheck="false" placeholder="같은 비밀번호 한 번 더">
+              <button id="keys-backup-download" class="btn" type="button">keys.enc.json 저장</button>
+              <button id="keys-backup-copy" class="btn btn-mini" type="button">복사</button>
+            </div>
+            <div id="keys-backup-status" class="gen-status"></div>
+            <div class="key-status">
+              만든 <code>keys.enc.json</code>을 GitHub 저장소 루트에 올리면 어느 기기에서든 위에서 비밀번호로 불러와. 올리기 번거로우면 파일을 닝닝이에게 보내 줘.<br>
+              PBKDF2-SHA256 60만 회 + AES-256-GCM · 비밀번호는 기기에 저장하지 않고, 잊으면 되돌릴 수 없어.
+            </div>
+          </div>
+        </details>
         <div class="field" id="ai-model-field">
           <label for="ai-model">모델</label>
           <select id="ai-model">
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (무료 티어 · 기본)</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (무료 · 기본 · 가장 빠름)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (무료 · 대체)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (무료 · 추론 조금 더)</option>
+            <option value="gemini-flash-latest">gemini-flash-latest (항상 최신 Flash)</option>
           </select>
         </div>
         <div class="seg seg-4" id="ai-mode-seg">
@@ -901,7 +934,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.2</span>
+      <span class="ver-text" id="app-version">v1.1.3</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -911,18 +944,19 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.2"></script>
-<script src="./qr.js?v=1.1.2"></script>
-<script src="./scan.js?v=1.1.2"></script>
-<script src="./erase.js?v=1.1.2"></script>
-<script src="./restore.js?v=1.1.2"></script>
-<script src="./gemini.js?v=1.1.2"></script>
-<script src="./words.js?v=1.1.2"></script>
-<script src="./history.js?v=1.1.2"></script>
-<script src="./math.js?v=1.1.2"></script>
+<script src="./protocol.js?v=1.1.3"></script>
+<script src="./qr.js?v=1.1.3"></script>
+<script src="./scan.js?v=1.1.3"></script>
+<script src="./erase.js?v=1.1.3"></script>
+<script src="./restore.js?v=1.1.3"></script>
+<script src="./gemini.js?v=1.1.3"></script>
+<script src="./words.js?v=1.1.3"></script>
+<script src="./history.js?v=1.1.3"></script>
+<script src="./math.js?v=1.1.3"></script>
+<script src="./keys.js?v=1.1.3"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.2";
+  const APP_VERSION = "1.1.3";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -2093,7 +2127,11 @@ compose : 구성하다"></textarea>
   });
 
   const savedModel = loadPref(GMODEL, GEM.DEFAULT_MODEL);
-  if ([...$("#ai-model").options].some((o) => o.value === savedModel)) $("#ai-model").value = savedModel;
+  if ([...$("#ai-model").options].some((o) => o.value === savedModel)) {
+    $("#ai-model").value = savedModel;
+  } else {
+    savePref(GMODEL, GEM.DEFAULT_MODEL);   // 은퇴한 모델 이름(2.5 등)이 저장돼 있으면 새 기본값으로
+  }
   $("#ai-model").addEventListener("change", (e) => savePref(GMODEL, e.target.value));
   refreshKeyStatus();
 
@@ -2347,6 +2385,250 @@ compose : 구성하다"></textarea>
   });
 
   $("#ai-fal-balance-refresh").addEventListener("click", () => refreshFalBalance());
+
+  /* ==================== API 키 암호화 백업·불러오기 (v1.1.3) ==================== */
+  const KEYS = window.C15Keys;
+  const KEY_STORE = { gemini: GKEY, deepinfra: DIKEY, fal: FALKEY };
+  const KEY_LABEL = { gemini: "Gemini", deepinfra: "DeepInfra", fal: "fal.ai" };
+  let repoBackupText = "";
+
+  function setKeysStatus(text, kind) {
+    const el = $("#keys-backup-status");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "gen-status" + (text ? " show" : "") + (kind ? " " + kind : "");
+  }
+
+  function currentKeys() {
+    return { gemini: geminiKey(), deepinfra: diKey(), fal: falKey() };
+  }
+
+  function storedKeys(keys) {
+    return ["gemini", "deepinfra", "fal"].filter((n) => keys && keys[n]);
+  }
+
+  /* 저장소 루트의 keys.enc.json 을 조용히 확인한다. 404 는 정상(파일 없음). */
+  async function detectRepoKeysBackup(opts) {
+    const o = opts || {};
+    const st = $("#keys-repo-status");
+    const row = $("#keys-repo-load-row");
+    if (!st || !row) return;
+    repoBackupText = "";
+    row.hidden = true;
+    if (!o.silent) st.textContent = "저장소 백업 파일 확인 중…";
+    let res;
+    try {
+      res = await fetch("./keys.enc.json", { cache: "no-store" });
+    } catch {
+      st.textContent = "저장소 백업 파일을 확인하지 못했어(오프라인·차단). 아래 직접 붙여넣기로 불러올 수 있어.";
+      return;
+    }
+    if (!res.ok) {
+      st.textContent = res.status === 404
+        ? "저장소에 등록된 백업 파일 없음 (아직 올리지 않았으면 정상이야)"
+        : `저장소 백업 파일을 읽지 못했어(HTTP ${res.status})`;
+      return;
+    }
+    let text = "";
+    try { text = await res.text(); } catch { text = ""; }
+    try {
+      KEYS.parseEnvelope(text);
+    } catch (e) {
+      st.textContent = "저장소의 keys.enc.json 을 읽을 수 없어: " + KEYS.friendlyError(e);
+      return;
+    }
+    repoBackupText = text;
+    st.textContent = `저장소에 암호화된 키 파일 있음 · ${(Math.round((text.length / 1024) * 10) / 10)}KB · 비밀번호를 넣고 불러와`;
+    row.hidden = false;
+  }
+
+  /* 복호화한 키를 이 기기(localStorage)에 넣는다. 기존 키가 다를 때만 확인창. */
+  function applyImportedKeys(payload) {
+    const keys = payload.keys || {};
+    const names = storedKeys(keys);
+    const changed = names.filter((n) => keys[n] !== String(loadPref(KEY_STORE[n], "") || "").trim());
+    if (changed.length && !window.confirm(
+      "이 기기에 저장된 키를 백업 파일의 키로 바꿀까?\n\n바뀌는 키: " +
+      changed.map((n) => KEY_LABEL[n]).join(" · ") + "\n(되돌리려면 지금 키를 먼저 백업해 둬)"
+    )) {
+      setKeysStatus("불러오기를 취소했어. 이 기기에 있던 키는 그대로야.");
+      return { cancelled: true, applied: 0, balance: false };
+    }
+    let applied = 0;
+    names.forEach((n) => { savePref(KEY_STORE[n], keys[n]); applied++; });
+    let balance = false;
+    if (payload.falManualBalance != null && String(payload.falManualBalance).trim() !== "") {
+      const usd = Number(payload.falManualBalance);
+      if (isFinite(usd) && usd >= 0) {
+        savePref(FAL_BASE_USD, usd);
+        savePref(FAL_BASE_TS, Date.now());
+        savePref(FAL_BASE_COUNT, RESTORE.loadUsage(storage).falCount);
+        balance = true;
+      }
+    }
+    refreshKeyStatus();
+    refreshPaidKeyStatus();
+    updateRestoreCostText();
+    updateUsageText();
+    if (falKey()) refreshFalBalance({ silent: true });
+    return { cancelled: false, applied: applied, balance: balance };
+  }
+
+  function reportImport(payload, source) {
+    const r = applyImportedKeys(payload);
+    if (r.cancelled) return;
+    const names = storedKeys(payload.keys).map((n) => KEY_LABEL[n]).join(" · ");
+    const extra = r.balance ? " + fal 잔액 기준" : "";
+    setKeysStatus(`🔓 ${source}에서 ${names || "키"} ${r.applied}개${extra}를 불러왔어. 이 브라우저(localStorage)에만 저장돼.`, "ok");
+  }
+
+  /* 다운로드·복사 버튼이 같이 쓰는 암호화 */
+  async function makeBackup() {
+    const pw = $("#keys-backup-pw").value;
+    const pw2 = $("#keys-backup-pw2").value;
+    const chk = KEYS.checkPassword(pw);
+    if (!chk.ok) {
+      setKeysStatus("🔒 " + chk.reason, "err");
+      $("#keys-backup-pw").focus();
+      return null;
+    }
+    if (pw !== pw2) {
+      setKeysStatus("두 비밀번호가 달라. 같은 비밀번호를 한 번 더 넣어 줘.", "err");
+      $("#keys-backup-pw2").focus();
+      return null;
+    }
+    const keys = currentKeys();
+    const names = storedKeys(keys);
+    if (!names.length) {
+      setKeysStatus("이 기기에 저장된 키가 없어. 먼저 위 칸에서 키를 저장해 줘.", "err");
+      return null;
+    }
+    const payload = KEYS.buildPayload(keys, loadPref(FAL_BASE_USD, ""));
+    try {
+      const env = await KEYS.encryptKeys({ password: pw, payload: payload });
+      return { text: KEYS.toJson(env), count: names.length, weak: chk.weak };
+    } catch (e) {
+      setKeysStatus("암호화하지 못했어: " + KEYS.friendlyError(e), "err");
+      return null;
+    }
+  }
+
+  $("#keys-backup-eye").addEventListener("click", () => {
+    const b = $("#keys-backup-eye");
+    const show = b.dataset.show !== "1";
+    b.dataset.show = show ? "1" : "0";
+    $("#keys-backup-pw").type = show ? "text" : "password";
+    $("#keys-backup-pw2").type = show ? "text" : "password";
+    b.textContent = show ? "숨기기" : "보기";
+  });
+
+  $("#keys-backup-download").addEventListener("click", async () => {
+    const btn = $("#keys-backup-download");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "암호화 중…";
+    try {
+      const made = await makeBackup();
+      if (!made) return;
+      const url = URL.createObjectURL(new Blob([made.text], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "keys.enc.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $("#keys-backup-pw").value = "";
+      $("#keys-backup-pw2").value = "";
+      setKeysStatus(
+        `🔐 키 ${made.count}개를 암호화해 keys.enc.json 으로 저장했어. ` +
+        (made.weak ? "영문+숫자를 섞으면 더 안전해. " : "") +
+        "저장소 루트에 올리거나 닝닝이에게 보내 줘.",
+        "ok"
+      );
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  });
+
+  $("#keys-backup-copy").addEventListener("click", async () => {
+    const made = await makeBackup();
+    if (!made) return;
+    try {
+      await copyText(made.text);
+      setKeysStatus(`🔐 암호문을 클립보드에 복사했어(${made.text.length}자 · 키 ${made.count}개). GitHub에서 keys.enc.json 새 파일로 붙여넣으면 돼.`, "ok");
+    } catch {
+      $("#keys-paste").value = made.text;
+      setKeysStatus("클립보드 복사가 막혔어. 아래 붙여넣기 칸에 암호문을 넣어 뒀으니 거기서 길게 눌러 복사해 줘.", "err");
+    }
+  });
+
+  $("#keys-repo-load").addEventListener("click", async () => {
+    const btn = $("#keys-repo-load");
+    if (btn.disabled) return;
+    const pw = $("#keys-repo-pw").value;
+    if (!pw) {
+      setKeysStatus("백업 비밀번호를 넣어 줘.", "err");
+      return;
+    }
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "복호화 중…";
+    try {
+      if (!repoBackupText) await detectRepoKeysBackup({ silent: true });
+      if (!repoBackupText) {
+        setKeysStatus("저장소에 백업 파일이 없어. 아래 붙여넣기로 불러와 줘.", "err");
+        return;
+      }
+      const payload = await KEYS.decryptKeys({ password: pw, text: repoBackupText });
+      $("#keys-repo-pw").value = "";
+      reportImport(payload, "저장소 백업");
+    } catch (e) {
+      setKeysStatus("불러오지 못했어: " + KEYS.friendlyError(e), "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  });
+
+  $("#keys-paste-load").addEventListener("click", async () => {
+    const btn = $("#keys-paste-load");
+    if (btn.disabled) return;
+    const text = $("#keys-paste").value.trim();
+    const pw = $("#keys-paste-pw").value;
+    if (!text) {
+      setKeysStatus("붙여넣기 칸에 keys.enc.json 내용을 넣어 줘.", "err");
+      return;
+    }
+    let chk;
+    try { chk = KEYS.checkPassword(pw); } catch { chk = { ok: false }; }
+    if (!chk.ok) {
+      setKeysStatus("백업에 쓴 비밀번호(10자 이상)를 넣어 줘.", "err");
+      return;
+    }
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = "복호화 중…";
+    try {
+      const payload = await KEYS.decryptKeys({ password: pw, text: text });
+      $("#keys-paste-pw").value = "";
+      reportImport(payload, "붙여넣은 암호문");
+    } catch (e) {
+      setKeysStatus("불러오지 못했어: " + KEYS.friendlyError(e), "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  });
+
+  const keysBackupPanel = $("#ai-keys-backup");
+  if (keysBackupPanel) {
+    keysBackupPanel.addEventListener("toggle", () => {
+      if (keysBackupPanel.open) detectRepoKeysBackup({ silent: true });
+    });
+  }
 
   /* 모드별 화면 구성 */
   function applyAiModeUi() {
@@ -3335,6 +3617,7 @@ compose : 구성하다"></textarea>
     updateProtoBadge();
     renderDiagLast();
     refreshDiagCode();
+    detectRepoKeysBackup({ silent: true });
   })();
 })();
 </script>

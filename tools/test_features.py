@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.2"
-CACHE = "c15-printer-v12"
+VERSION = "1.1.3"
+CACHE = "c15-printer-v13"
 
 JS_BOOT = r"""
 var __out = [];
@@ -398,7 +398,14 @@ JS_TESTS = r"""
   var body = G.makeBody({ prompt: "p", imageBase64: "QUJD", mime: "image/png" });
   check("요청 본문 inline_data", body.contents[0].parts[1].inline_data.data === "QUJD" && body.contents[0].parts[1].inline_data.mime_type === "image/png");
   check("요청 본문 JSON 응답 모드", body.generationConfig.responseMimeType === "application/json");
-  check("모델 주소", G.endpoint("gemini-2.5-flash") === "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", G.endpoint("gemini-2.5-flash"));
+  check("기본 모델 = gemini-3.5-flash-lite", G.DEFAULT_MODEL === "gemini-3.5-flash-lite", G.DEFAULT_MODEL);
+  check("모델 목록 4종(3.x 무료)", G.MODELS.join(",") === "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash,gemini-flash-latest", G.MODELS.join(","));
+  check("은퇴한 2.5 모델 제거", (G.MODELS.join(",") + G.DEFAULT_MODEL).indexOf("2.5") < 0, G.MODELS.join(","));
+  check("모델 주소", G.endpoint("gemini-3.5-flash-lite") === "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", G.endpoint("gemini-3.5-flash-lite"));
+  check("3.x 금지 파라미터 미전송", !("temperature" in body.generationConfig) && !("topP" in body.generationConfig) && !("topK" in body.generationConfig) && !("thinkingConfig" in body), JSON.stringify(body.generationConfig));
+  check("maxOutputTokens·JSON 모드 유지", body.generationConfig.maxOutputTokens >= 1024 && body.generationConfig.responseMimeType === "application/json");
+  check("모델 오류 판정(404·은퇴·권한)", G.isModelError(404, "") === true && G.isModelError(400, "model is no longer available") === true && G.isModelError(400, "not found") === true && G.isModelError(403, "permission denied") === true);
+  check("키·형식 오류는 폴백 안 함", G.isModelError(400, "API key not valid") === false && G.isModelError(500, "overloaded") === false && G.isModelError(undefined, "") === false);
 
   var fenced = G.parseResult("```json\n{\"problem\": \"x^2=4\", \"hint\": \"인수분해\"}\n```");
   check("코드펜스 JSON 파싱", fenced.parsed && fenced.problem === "x^2=4" && fenced.hint === "인수분해");
@@ -462,9 +469,9 @@ JS_TESTS = r"""
           text: function () { return Promise.resolve(jsonPayload(completion('{"problem":"x^2=4","hint":"인수분해"}'))) }
         });
       };
-      var r = await G.request({ apiKey: "test-key", model: "gemini-2.5-flash-lite", prompt: "p", imageBase64: "QUJD", mime: "image/png", fetchImpl: okFetch });
+      var r = await G.request({ apiKey: "test-key", model: "gemini-3.5-flash-lite", prompt: "p", imageBase64: "QUJD", mime: "image/png", fetchImpl: okFetch });
       check("request 파싱", r.problem === "x^2=4" && r.hint === "인수분해", r.problem);
-      check("요청 주소·모델", calls[0].url.indexOf("gemini-2.5-flash-lite:generateContent") > 0, calls[0].url);
+      check("요청 주소·모델", calls[0].url.indexOf("gemini-3.5-flash-lite:generateContent") > 0, calls[0].url);
       check("헤더 x-goog-api-key", calls[0].init.headers["x-goog-api-key"] === "test-key");
       check("본문 이미지 전송", JSON.parse(calls[0].init.body).contents[0].parts[1].inline_data.data === "QUJD");
 
@@ -490,8 +497,35 @@ JS_TESTS = r"""
           }
         });
       };
-      var r2 = await G.requestWithFallback({ apiKey: "k", model: "gemini-2.5-flash-lite", prompt: "p", fetchImpl: f404 });
-      check("404 → 다른 모델 자동 폴백", r2.model === "gemini-2.5-flash" && r2.fallback === true && urls.length === 2, r2.model);
+      var r2 = await G.requestWithFallback({ apiKey: "k", model: "gemini-3.5-flash-lite", prompt: "p", fetchImpl: f404 });
+      check("404 → 다른 모델 자동 폴백", r2.model === "gemini-3.1-flash-lite" && r2.fallback === true && urls.length === 2, r2.model);
+      var gUrls = [];
+      var fGone = function (url) {
+        gUrls.push(url);
+        var ok = gUrls.length > 1;
+        return Promise.resolve({
+          ok: ok, status: ok ? 200 : 400,
+          text: function () {
+            return Promise.resolve(ok
+              ? jsonPayload(completion('{"problem":"p","hint":"h"}'))
+              : '{"error":{"message":"models/gemini-3.5-flash-lite is no longer available"}}');
+          }
+        });
+      };
+      var rGone = await G.requestWithFallback({ apiKey: "k", model: "gemini-3.5-flash-lite", prompt: "p", fetchImpl: fGone });
+      check("400 no longer available → 자동 폴백", rGone.fallback === true && rGone.model === "gemini-3.1-flash-lite" && gUrls.length === 2, rGone.model);
+
+      var pUrls = [];
+      var fPerm = function (url) {
+        pUrls.push(url);
+        var ok = pUrls.length > 1;
+        return Promise.resolve({
+          ok: ok, status: ok ? 200 : 403,
+          text: function () { return Promise.resolve(ok ? jsonPayload(completion('{"hint":"h"}')) : '{"error":{"message":"permission denied for this model"}}'); }
+        });
+      };
+      var rPerm = await G.requestWithFallback({ apiKey: "k", prompt: "p", fetchImpl: fPerm });
+      check("403 permission → 자동 폴백", rPerm.fallback === true && pUrls.length === 2, rPerm.model);
 
       var n429 = 0;
       var f429 = function () {
@@ -803,6 +837,184 @@ JS_TESTS = r"""
 """
 
 
+JS_KEYS_TESTS = r"""
+(function () {
+  var K = globalThis.C15Keys;
+  if (!K) { check("모듈 로드(keys.js)", false, "C15Keys 없음"); globalThis.__keysDone = true; return; }
+
+  function hb(h) {
+    var a = new Uint8Array(h.length / 2);
+    for (var i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16);
+    return a;
+  }
+  function hx(b) {
+    var s = "";
+    for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? "0" : "") + b[i].toString(16);
+    return s;
+  }
+
+  /* ---------- 비밀번호 규칙 ---------- */
+  check("비밀번호 10자 허용", K.checkPassword("abc1234567").ok === true);
+  var short = K.checkPassword("abc12345");
+  check("비밀번호 9자 거부", short.ok === false && /10자/.test(short.reason), short.reason);
+  check("비밀번호 빈 값 거부", K.checkPassword("").ok === false);
+  var weak = K.checkPassword("abcdefghij");
+  check("영문만은 약함 안내(그래도 허용)", weak.ok === true && weak.weak === true, weak.reason);
+  var mixed = K.checkPassword("abcdefgh12");
+  check("영문+숫자는 권장 통과", mixed.ok === true && mixed.weak === false);
+
+  /* ---------- 스펙 상수 ---------- */
+  check("PBKDF2 600,000회 · AES-256-GCM 스펙", K.ALG === "PBKDF2-SHA256-600000/AES-256-GCM" && K.ITERATIONS === 600000 && K.SALT_LEN === 16 && K.IV_LEN === 12 && K.VERSION === 1);
+
+  /* ---------- base64 · UTF-8 ---------- */
+  var b64rt = K.hex(K.b64decode(K.b64encode(new Uint8Array([0, 1, 2, 250, 255]))));
+  check("base64 왕복(패딩 포함)", b64rt === "000102faff", b64rt);
+  check("한글·이모지 UTF-8 왕복", K.utf8Decode(K.utf8Encode("한글 😀 ok")) === "한글 😀 ok");
+
+  /* ---------- 봉투 검증(손상 JSON 거부) ---------- */
+  var good = {
+    v: 1, alg: K.ALG,
+    salt: K.b64encode(new Uint8Array(16)),
+    iv: K.b64encode(new Uint8Array(12)),
+    ct: K.b64encode(new Uint8Array(33))
+  };
+  function parseErr(x) {
+    try { K.parseEnvelope(x); return "NO-ERROR"; }
+    catch (e) { return e.message; }
+  }
+  function withField(k, v) { var o = JSON.parse(JSON.stringify(good)); o[k] = v; return JSON.stringify(o); }
+  check("손상된 JSON 거부", /JSON/.test(parseErr("{broken")));
+  check("빈 암호문 거부", /비어/.test(parseErr("   ")));
+  check("다른 버전 거부", /버전/.test(parseErr(withField("v", 2))));
+  check("다른 알고리즘 거부", /암호 방식/.test(parseErr(withField("alg", "AES-CBC"))));
+  check("salt 8바이트 거부", /salt/.test(parseErr(withField("salt", K.b64encode(new Uint8Array(8))))));
+  check("iv 8바이트 거부", /iv/.test(parseErr(withField("iv", K.b64encode(new Uint8Array(8))))));
+  check("암호문 짧음 거부", /짧/.test(parseErr(withField("ct", K.b64encode(new Uint8Array(8))))));
+  check("base64 아닌 값 거부", /base64/.test(parseErr(withField("salt", "@@@@"))));
+  check("정상 봉투 통과", K.parseEnvelope(JSON.stringify(good)).salt.length === 16);
+
+  /* ---------- 평문 페이로드 ---------- */
+  var pl = K.buildPayload({ gemini: "g-key", deepinfra: "", fal: "f-key" }, "1.00");
+  check("페이로드는 키만·빈 키 제외", pl.v === 1 && pl.keys.gemini === "g-key" && pl.keys.fal === "f-key" && !("deepinfra" in pl.keys) && pl.falManualBalance === "1.00", JSON.stringify(pl));
+  check("페이로드에 비밀번호 없음", JSON.stringify(pl).indexOf("password") < 0);
+  var badPayload = false;
+  try { K.normalizePayload({ v: 2, keys: { gemini: "x" } }); } catch (e) { badPayload = /버전/.test(e.message); }
+  check("페이로드 버전 불일치 거부", badPayload);
+
+  /* ---------- 암호화 ↔ 복호화 ( 실제 PBKDF2·AES-GCM ) ----------
+     quickjs 에는 Web Crypto 가 없어 Python hashlib/cryptography 로 같은 연산을 해 주는
+     subtle 구현을 넣는다. 모듈은 앱과 똑같은 Web Crypto 호출 경로를 탄다. */
+  var sub = {
+    importKey: function (fmt, kd) { return Promise.resolve({ k: kd }); },
+    deriveBits: function (alg, key, len) {
+      return Promise.resolve(hb(__pyDerive(hx(key.k), hx(alg.salt), alg.iterations, len / 8)));
+    },
+    encrypt: function (alg, key, data) {
+      return Promise.resolve(hb(__pyAesgcm(true, hx(key.k), hx(alg.iv), hx(data))));
+    },
+    decrypt: function (alg, key, data) {
+      var r = __pyAesgcm(false, hx(key.k), hx(alg.iv), hx(data));
+      if (r === "ERR") return Promise.reject(new Error("OperationError"));
+      return Promise.resolve(hb(r));
+    }
+  };
+  var salt = new Uint8Array(16);
+  for (var i = 0; i < 16; i++) salt[i] = i + 1;
+  var iv = new Uint8Array(12);
+  for (var j = 0; j < 12; j++) iv[j] = 100 + j;
+  var rndCalls = [];
+  var rnd = function (n) { rndCalls.push(n); return new Uint8Array(n === 16 ? salt : iv); };
+  var payload = K.buildPayload({ gemini: "AIza-test-gemini-0000000000", deepinfra: "di_test_000000000000", fal: "fal_test_000000000000" }, "2.50");
+  var env = null, json = "";
+
+  K.encryptKeys({ password: "c15-label-2026", payload: payload, subtle: sub, randomBytes: rnd }).then(function (e) {
+    env = e;
+    json = K.toJson(e);
+    check("암호화 봉투 형식", e.v === 1 && e.alg === K.ALG && K.b64decode(e.salt).length === 16 && K.b64decode(e.iv).length === 12 && K.b64decode(e.ct).length > 16, json.slice(0, 36));
+    check("암호문에 키 평문 없음", json.indexOf("AIza-test") < 0 && json.indexOf("di_test") < 0 && json.indexOf("fal_test") < 0);
+    var keys = Object.keys(JSON.parse(json)).join(",");
+    check("keys.enc.json 한 줄 5필드", json.indexOf("\n") < 0 && keys === "v,alg,salt,iv,ct", keys);
+    return K.decryptKeys({ password: "c15-label-2026", text: json, subtle: sub });
+  }).then(function (p) {
+    check("왕복 복호화 일치", JSON.stringify(p) === JSON.stringify(payload), JSON.stringify(p).slice(0, 50));
+    return K.decryptKeys({ password: "wrong-password", text: json, subtle: sub }).then(function () {
+      check("틀린 비밀번호 거부", false, "복호화됨");
+    }, function (e) {
+      check("틀린 비밀번호 거부", /비밀번호가 틀렸거나/.test(e.message), e.message);
+    });
+  }).then(function () {
+    var t = JSON.parse(json);
+    var raw = K.b64decode(t.ct);
+    raw[raw.length - 1] ^= 1;
+    t.ct = K.b64encode(raw);
+    return K.decryptKeys({ password: "c15-label-2026", text: JSON.stringify(t), subtle: sub }).then(function () {
+      check("변조된 암호문 거부(AES-GCM 태그)", false, "복호화됨");
+    }, function (e) {
+      check("변조된 암호문 거부(AES-GCM 태그)", /비밀번호가 틀렸거나|손상/.test(e.message), e.message);
+    });
+  }).then(function () {
+    return K.encryptKeys({ password: "short", payload: payload, subtle: sub, randomBytes: rnd }).then(function () {
+      check("10자 미만이면 암호화 거부", false, "암호화됨");
+    }, function (e) {
+      check("10자 미만이면 암호화 거부", /10자/.test(e.message), e.message);
+    });
+  }).then(function () {
+    return K.encryptKeys({ password: "c15-label-2026", payload: { v: 1, keys: {} }, subtle: sub, randomBytes: rnd }).then(function () {
+      check("빈 키 묶음 암호화 거부", false, "암호화됨");
+    }, function (e) {
+      check("빈 키 묶음 암호화 거부", /저장된 키가 없어/.test(e.message), e.message);
+    });
+  }).then(function () {
+    return K.decryptKeys({ password: "c15-label-2026", envelope: env, subtle: sub });
+  }).then(function (p2) {
+    check("봉투 객체로도 복호화", p2.keys.fal === "fal_test_000000000000" && p2.falManualBalance === "2.50");
+    check("salt 16 · iv 12바이트 난수 요청", rndCalls.join(",") === "16,12", rndCalls.join(","));
+  }).then(function () {
+    globalThis.__keysDone = true;
+  }).catch(function (e) {
+    globalThis.__keysDone = true;
+    globalThis.__keysErr = String((e && e.message) || e);
+    check("키 테스트 완료", false, globalThis.__keysErr);
+  });
+})()
+"""
+
+
+def add_keys_bridge(ctx):
+    """quickjs 에 Web Crypto 가 없으므로 PBKDF2·AES-256-GCM 만 Python 으로 넘겨 준다."""
+    import base64  # noqa: F401
+    import hashlib
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    def derive(pw_hex, salt_hex, iters, length):
+        return hashlib.pbkdf2_hmac(
+            "sha256", bytes.fromhex(pw_hex), bytes.fromhex(salt_hex), int(iters), int(length)
+        ).hex()
+
+    def aesgcm(do_encrypt, key_hex, iv_hex, data_hex):
+        aes = AESGCM(bytes.fromhex(key_hex))
+        if do_encrypt:
+            return aes.encrypt(bytes.fromhex(iv_hex), bytes.fromhex(data_hex), None).hex()
+        try:
+            return aes.decrypt(bytes.fromhex(iv_hex), bytes.fromhex(data_hex), None).hex()
+        except Exception:
+            return "ERR"
+
+    ctx.add_callable("__pyDerive", derive)
+    ctx.add_callable("__pyAesgcm", aesgcm)
+
+
+def keys_checks(ctx):
+    try:
+        add_keys_bridge(ctx)
+    except ImportError:
+        print("  · cryptography 없음 → 키 암호화 왕복 테스트는 건너뜀 (pip install cryptography)")
+        return False
+    ctx.eval(JS_KEYS_TESTS)
+    return True
+
+
 def drain(ctx, limit=500):
     for _ in range(limit):
         try:
@@ -999,12 +1211,34 @@ def file_checks(results):
     results.append(("본문 수식 렌더 연결", "richLines(body, maxW, fsize, 600)" in html and "drawRichLine(ln, pad, y, fsize, bodyFont)" in html, ""))
     results.append(("힌트 수식 렌더 연결", html.count("richLines(hint, maxW, hintFsize, 500)") == 2 and "function richHeight" in html, ""))
     results.append(("Gemini 단어장 프롬프트", "WORDS_PROMPT" in gemini_js and "parseWordsResult" in gemini_js, ""))
+    results.append(("Gemini 기본 모델 3.5 Flash-Lite", 'const DEFAULT_MODEL = "gemini-3.5-flash-lite"' in gemini_js, ""))
+    results.append(("모델 선택 4종(3.x)", all(f'<option value="{m}"' in html for m in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-flash-latest")), ""))
+    results.append(("index 모델 안내 2.5 제거", "gemini-2.5" not in html, ""))
+    results.append(("gemini.js temperature 미전송", "temperature:" not in gemini_js and "topP:" not in gemini_js, ""))
+
+    # 키 암호화 백업 v1.1.3
+    keys_js = (ROOT / "keys.js").read_text(encoding="utf-8")
+    pre = sw.split("const PRECACHE = [", 1)[1].split("];", 1)[0]
+    results.append(("키 암호화 모듈(keys.js)", "C15Keys" in keys_js and "ITERATIONS = 600000" in keys_js and
+                    "PBKDF2" in keys_js and "AES-GCM" in keys_js, ""))
+    results.append(("키 백업 파일 형식(alg 문자열)", '"PBKDF2-SHA256-600000/AES-256-GCM"' in keys_js, ""))
+    results.append(("script 로드 keys.js", "./keys.js?v=" in html and "./keys.js?v=" in pre, ""))
+    results.append(("키 백업 UI", 'id="ai-keys-backup"' in html and 'id="keys-backup-download"' in html and
+                    'id="keys-backup-copy"' in html, ""))
+    results.append(("저장소 keys.enc.json 자동 감지", 'fetch("./keys.enc.json"' in html and 'id="keys-repo-pw"' in html and
+                    'id="keys-repo-load"' in html, ""))
+    results.append(("암호문 직접 붙여넣기", 'id="keys-paste"' in html and 'id="keys-paste-load"' in html, ""))
+    results.append(("비밀번호 10자 검사·확인 입력", 'id="keys-backup-pw2"' in html and "KEYS.checkPassword" in html, ""))
+    results.append(("비밀번호 보기 토글", 'id="keys-backup-eye"' in html, ""))
+    results.append(("백업 안내(저장소 루트·닝닝이)", "저장소 루트" in html and "닝닝이" in html, ""))
+    results.append(("sw keys.enc.json 프리캐시 제외", "./keys.enc.json" not in pre, ""))
+    results.append(("sw keys.enc.json 항상 네트워크", 'url.pathname.endsWith("/keys.enc.json")' in sw, ""))
 
 
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "keys.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     raw = ctx.eval(JS_TESTS)
@@ -1016,6 +1250,13 @@ def main(ctx=None):
     async_ok = ctx.eval("__asyncDone")
     async_err = ctx.eval("__asyncErr")
     results.append(("비동기 Gemini 테스트 완료", bool(async_ok) and not async_err, async_err or "ok"))
+
+    if keys_checks(ctx):
+        drain(ctx)
+        results = [(r["name"], r["ok"], r["detail"]) for r in json.loads(ctx.eval("JSON.stringify(__out)"))]
+        keys_done = ctx.eval("globalThis.__keysDone")
+        keys_err = ctx.eval("globalThis.__keysErr")
+        results.append(("비동기 키 암호화 테스트 완료", bool(keys_done) and not keys_err, keys_err or "ok"))
 
     qr_reference_checks(ctx, results)
     qr_opencv_checks(ctx, results)

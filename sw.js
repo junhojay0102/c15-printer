@@ -5,10 +5,10 @@
  *    (설치된 PWA가 예전 protocol.js 를 계속 물어 인쇄 방향 수정이 안 먹던 문제)
  *  - 오프라인·약전파일 때만 캐시에 있는 마지막 버전을 보여 준다.
  */
-const CACHE = "c15-printer-v12";
+const CACHE = "c15-printer-v13";
 
 // 버전이 바뀔 때 함께 바뀌는 주소(캐시 무효화용). index.html 의 <script> 태그와 맞춘다.
-const CODE_VERSION = "1.1.2";
+const CODE_VERSION = "1.1.3";
 
 const PRECACHE = [
   "./",
@@ -22,9 +22,11 @@ const PRECACHE = [
   "./words.js?v=" + CODE_VERSION,
   "./history.js?v=" + CODE_VERSION,
   "./math.js?v=" + CODE_VERSION,
+  "./keys.js?v=" + CODE_VERSION,
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
+  // keys.enc.json 은 일부러 프리캐시하지 않는다(위 fetch 에서 항상 네트워크).
 ];
 
 // 항상 최신을 받아야 하는 문서·코드·데이터
@@ -65,6 +67,13 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // keys.enc.json 은 사용자가 저장소에서 언제든 바꾸는 암호문이라 캐시에 남기지 않는다.
+  // (항상 네트워크. 없으면 404 를 그대로 돌려주고 앱이 "등록된 백업 파일 없음"으로 처리)
+  if (url.pathname.endsWith("/keys.enc.json")) {
+    event.respondWith(fetch(req, { cache: "no-store" }));
+    return;
+  }
 
   event.respondWith(
     (async () => {
