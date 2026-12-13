@@ -245,6 +245,48 @@
     return out;
   }
 
+  /**
+   * 이진화 임계값 보정 — 조명 얼룩을 먼저 걷어 내고(국소 평균 차감) 임계값으로 쨍하게 흑백.
+   * 슬라이더(60~220)를 올리면 더 많이 검게(굵게), 내리면 진한 잉크만 남는다.
+   *  opts { gain: 1.2, block: 자동(짧은 변/6), floor: 45, despeckle: true }
+   */
+  function binarizeThreshold(img, threshold, opts) {
+    const o = opts || {};
+    const w = img.width, h = img.height;
+    const gray = grayOf(img);
+    const t = Math.max(0, Math.min(255, threshold == null ? 150 : Number(threshold)));
+    const block = Math.max(9, Math.min(101, Math.round(o.block || Math.min(w, h) / 6) | 1));
+    const r = Math.floor(block / 2);
+    const iw = w + 1;
+    const integral = new Float64Array(iw * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let rowSum = 0;
+      for (let x = 0; x < w; x++) {
+        rowSum += gray[y * w + x];
+        integral[(y + 1) * iw + (x + 1)] = integral[y * iw + (x + 1)] + rowSum;
+      }
+    }
+    const gain = o.gain == null ? 1.2 : Number(o.gain);
+    const floor = o.floor == null ? 45 : Number(o.floor);
+    const lifted = new Uint8Array(gray.length);
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+        const area = (y1 - y0 + 1) * (x1 - x0 + 1);
+        const sum = integral[(y1 + 1) * iw + (x1 + 1)] - integral[y0 * iw + (x1 + 1)] -
+          integral[(y1 + 1) * iw + x0] + integral[y0 * iw + x0];
+        const mean = sum / area;
+        const v = gray[y * w + x];
+        // 진짜 검은 면(채운 도형·굵은 글씨)은 국소 평균과 상관없이 검정으로 남긴다
+        lifted[y * w + x] = v <= floor ? 0 : Math.max(0, Math.min(255, Math.round((v - mean) * gain + 255)));
+      }
+    }
+    let bin = globalBinary(lifted, t);
+    if (o.despeckle !== false) bin = despeckle(bin, w, h, 1);
+    return toRGBA(bin, w, h);
+  }
+
   function floydSteinberg(gray, w, h) {
     const buf = new Float32Array(gray.length);
     for (let i = 0; i < gray.length; i++) buf[i] = gray[i];
@@ -366,7 +408,7 @@
   root.C15Scan = {
     makeImage, cloneImage, grayOf, toRGBA,
     rotate90, cropRect, cropBox, cropPercent, resize,
-    contrastStretch, otsu, adaptiveBinary, globalBinary,
+    contrastStretch, otsu, adaptiveBinary, globalBinary, binarizeThreshold,
     floydSteinberg, despeckle, processScan, toWidth, inkRatio,
     MODES
   };

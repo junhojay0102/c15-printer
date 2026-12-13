@@ -130,6 +130,7 @@
   .btn-primary:hover:not(:disabled) { background: var(--accent-2); }
   .btn-mini { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
   .btn.wide { width: 100%; padding: 12px; font-size: 14px; }
+  .btn.on { background: var(--accent); border-color: transparent; color: #fff; }
 
   .notice {
     background: var(--accent-soft);
@@ -294,6 +295,12 @@
   /* 유료 AI 이미지 복원 */
   .seg-3 { grid-template-columns: 1fr 1fr 1fr; }
   .seg-3 button { font-size: 11.5px; }
+  .seg-4 { grid-template-columns: repeat(4, 1fr); }
+  .seg-4 button { font-size: 10px; padding: 8px 1px; white-space: nowrap; letter-spacing: -0.02em; }
+  .thresh-row { display: flex; align-items: center; gap: 8px; }
+  .thresh-row input[type="range"] { flex: 1; min-width: 0; }
+  .thresh-row .btn { flex-shrink: 0; }
+  .word-style button { font-size: 12px; }
   .restore-note { font-size: 11px; line-height: 1.65; color: var(--muted); margin: 6px 2px 0; }
   .restore-note b { color: var(--text); }
   .restore-note a { color: var(--accent); }
@@ -540,6 +547,11 @@
         </div>
         <div class="range-row"><span>보정 강도</span><span id="ai-strength-v">60</span></div>
         <input id="ai-strength" type="range" min="0" max="100" value="60">
+        <div class="range-row"><span>이진화 임계값 <small>60~220 · 쨍하게</small></span><span id="ai-thresh-v">자동</span></div>
+        <div class="thresh-row">
+          <input id="ai-thresh" type="range" min="60" max="220" value="150">
+          <button id="ai-thresh-auto" class="btn btn-mini on" type="button">자동</button>
+        </div>
         <canvas id="ai-scan-preview" class="scan-preview" hidden></canvas>
         <div id="ai-preview-cap" class="preview-cap"></div>
 
@@ -578,10 +590,11 @@
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
           </select>
         </div>
-        <div class="seg seg-3" id="ai-mode-seg">
+        <div class="seg seg-4" id="ai-mode-seg">
           <button data-aimode="reformat" class="on" type="button">문제 재조판</button>
           <button data-aimode="overlay" type="button">사진 + 힌트</button>
           <button data-aimode="restore" type="button">AI 이미지 복원</button>
+          <button data-aimode="words" type="button">영단어장</button>
         </div>
 
         <div id="ai-restore-panel" hidden>
@@ -640,7 +653,26 @@
           <div class="restore-note" id="ai-restore-usage"></div>
         </div>
 
-        <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (1~2줄)</label>
+        <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (20자 한 줄)</label>
+        <div id="ai-words-panel" hidden>
+          <div class="step-head"><span class="step-no">✎</span>영단어장 정리 <small>무료 Gemini · 단어·뜻만</small></div>
+          <button id="ai-words-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 단어장 정리</button>
+          <div id="ai-words-status" class="gen-status"></div>
+          <div class="field">
+            <label for="ai-words">단어 목록 (고쳐 쓸 수 있어·한 줄에 하나)</label>
+            <textarea id="ai-words" class="short" placeholder="apple - 사과
+abandon : 버리다"></textarea>
+          </div>
+          <div class="seg word-style" id="ai-word-style-seg">
+            <button data-wstyle="list" class="on" type="button">암기 리스트형</button>
+            <button data-wstyle="cards" type="button">접는 플래시카드형</button>
+          </div>
+          <div class="btn-row">
+            <span id="ai-word-count" class="pill">0단어</span>
+            <button id="ai-words-to-text" class="btn btn-mini" type="button">직접 쓰기 &gt; 영단어로 보내기</button>
+          </div>
+          <p class="hint">사진에서 단어와 핵심 뜻만 뽑아 바로 라벨로 만들어. 오른쪽 C15 바로 인쇄를 누르면 돼.</p>
+        </div>
         <button id="ai-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 문제·힌트 정리</button>
         <button id="ai-restore-hint" class="btn wide" type="button" hidden>✨ 무료 Gemini로 힌트 만들기</button>
         <div id="ai-gen-status" class="gen-status"></div>
@@ -651,11 +683,15 @@
         </div>
         <div class="field">
           <label for="ai-hint">힌트</label>
-          <textarea id="ai-hint" class="short" placeholder="짧은 힌트 1~2줄"></textarea>
+          <textarea id="ai-hint" class="short" placeholder="20자 이내 한 줄 힌트"></textarea>
         </div>
         <div class="field">
           <label for="ai-title">라벨 제목 (선택)</label>
           <input id="ai-title" type="text" placeholder="예: 공수1 복소수">
+        </div>
+        <div class="settings-grid" id="ai-extra-row" style="margin:0 0 10px">
+          <label class="check" style="margin:0"><input id="ai-rounds" type="checkbox"> □ 1차 2차 3차 회독</label>
+          <label class="check" style="margin:0"><input id="ai-cutline" type="checkbox"> ✂ 절취선 넣기</label>
         </div>
         <p class="hint">4. 오른쪽(모바일은 아래) <b>C15 바로 인쇄</b>를 누르면 돼. 인쇄한 라벨은 <b>이전 인쇄</b> 탭에 자동 저장돼.</p>
       </div>
@@ -699,6 +735,11 @@
         </div>
         <div class="range-row"><span>보정 강도</span><span id="img-strength-v">60</span></div>
         <input id="img-strength" type="range" min="0" max="100" value="60">
+        <div class="range-row"><span>이진화 임계값 <small>60~220 · 쨍하게</small></span><span id="img-thresh-v">자동</span></div>
+        <div class="thresh-row">
+          <input id="img-thresh" type="range" min="60" max="220" value="150">
+          <button id="img-thresh-auto" class="btn btn-mini on" type="button">자동</button>
+        </div>
         <canvas id="img-scan-preview" class="scan-preview" hidden></canvas>
         <div id="img-preview-cap" class="preview-cap"></div>
 
@@ -718,9 +759,10 @@
 
       <!-- ===================== 3. 직접 쓰기 ===================== -->
       <div id="panel-text" class="panel">
-        <div class="seg" id="text-mode-seg">
-          <button data-tmode="write" class="on" type="button">텍스트 라벨</button>
-          <button data-tmode="qr" type="button">QR 코드 라벨</button>
+        <div class="seg seg-3" id="text-mode-seg">
+          <button data-tmode="write" class="on" type="button">텍스트</button>
+          <button data-tmode="qr" type="button">QR</button>
+          <button data-tmode="words" type="button">영단어</button>
         </div>
 
         <div id="tmode-write">
@@ -734,6 +776,29 @@
           </div>
           <div class="range-row"><span>글자 크기</span><span id="lbl-fsize">20px</span></div>
           <input id="txt-fsize" type="range" min="15" max="30" value="20">
+          <div class="settings-grid" style="margin:10px 0 0">
+            <label class="check" style="margin:0"><input id="txt-rounds" type="checkbox"> □ 1차 2차 3차 회독</label>
+            <label class="check" style="margin:0"><input id="txt-cutline" type="checkbox"> ✂ 절취선 넣기</label>
+          </div>
+        </div>
+
+        <div id="tmode-words" hidden>
+          <div class="field">
+            <label for="txt-words">단어장 (한 줄에 하나 — <code>apple - 사과</code>, <code>abandon : 버리다</code>)</label>
+            <textarea id="txt-words" placeholder="apple - 사과
+abandon : 버리다
+compose : 구성하다"></textarea>
+          </div>
+          <div class="seg word-style" id="word-style-seg">
+            <button data-wstyle="list" class="on" type="button">암기 리스트형</button>
+            <button data-wstyle="cards" type="button">접는 플래시카드형</button>
+          </div>
+          <div class="btn-row">
+            <span id="word-count" class="pill">0단어</span>
+            <button id="word-swap" class="btn btn-mini" type="button">단어↔뜻 바꾸기</button>
+          </div>
+          <label class="check" style="margin-top:10px"><input id="words-cutline" type="checkbox"> 라벨 끝에 ✂ 절취선</label>
+          <p class="hint">체크박스 <b>□</b>가 단어 앞에 붙어 시험 전 회차 확인용으로도 써. 접는 카드형은 점선에서 반 접으면 뜻이 가려져.</p>
         </div>
 
         <div id="tmode-qr" hidden>
@@ -836,7 +901,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.13.5</span>
+      <span class="ver-text" id="app-version">v1.1.01</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -846,16 +911,17 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=2026.12.13.5"></script>
-<script src="./qr.js?v=2026.12.13.5"></script>
-<script src="./scan.js?v=2026.12.13.5"></script>
-<script src="./erase.js?v=2026.12.13.5"></script>
-<script src="./restore.js?v=2026.12.13.5"></script>
-<script src="./gemini.js?v=2026.12.13.5"></script>
-<script src="./history.js?v=2026.12.13.5"></script>
+<script src="./protocol.js?v=1.1.01"></script>
+<script src="./qr.js?v=1.1.01"></script>
+<script src="./scan.js?v=1.1.01"></script>
+<script src="./erase.js?v=1.1.01"></script>
+<script src="./restore.js?v=1.1.01"></script>
+<script src="./gemini.js?v=1.1.01"></script>
+<script src="./words.js?v=1.1.01"></script>
+<script src="./history.js?v=1.1.01"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.13.5";
+  const APP_VERSION = "1.1.01";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1026,6 +1092,9 @@
     const strength = el("strength");
     const strengthV = el("strength-v");
     const modeSel = el("mode-select");
+    const thresh = el("thresh");
+    const threshV = el("thresh-v");
+    const threshAuto = el("thresh-auto");
     const eraseView = el("erase-view");
     const eraseInfo = el("erase-info");
     const eraseCap = el("erase-cap");
@@ -1062,6 +1131,29 @@
     const defStrength = o.defaultStrength == null ? 60 : o.defaultStrength;
     strength.value = loadPref("c15_" + prefix + "_strength", String(defStrength));
     strengthV.textContent = strength.value;
+
+    /* ---------- 이진화 임계값 (60~220) ---------- */
+    ed.threshMode = loadPref("c15_" + prefix + "_thresh_mode", "auto") === "manual" ? "manual" : "auto";
+    ed.threshold = Math.max(60, Math.min(220, Number(loadPref("c15_" + prefix + "_thresh", "150")) || 150));
+    function showThresh() {
+      if (thresh) thresh.value = ed.threshold;
+      if (threshV) threshV.textContent = ed.threshMode === "manual" ? String(ed.threshold) : "자동";
+      if (threshAuto) threshAuto.classList.toggle("on", ed.threshMode === "auto");
+    }
+    function setThreshMode(mode) {
+      ed.threshMode = mode === "manual" ? "manual" : "auto";
+      savePref("c15_" + prefix + "_thresh_mode", ed.threshMode);
+      showThresh();
+    }
+    showThresh();
+    if (thresh) thresh.addEventListener("input", () => {
+      ed.threshold = Math.max(60, Math.min(220, Number(thresh.value) || 150));
+      if (ed.threshMode !== "manual") setThreshMode("manual");
+      showThresh();
+      savePref("c15_" + prefix + "_thresh", ed.threshold);
+      schedule();
+    });
+    if (threshAuto) threshAuto.addEventListener("click", () => { setThreshMode("auto"); renderNow(); });
 
     function cropPct() {
       return {
@@ -1144,7 +1236,9 @@
           return;
         }
         ed.croppedRaw = cropped;
-        const processed = SCAN.processScan(cropped, { mode: ed.mode, strength: Number(strength.value) });
+        const processed = ed.threshMode === "manual"
+          ? SCAN.binarizeThreshold(cropped, ed.threshold)
+          : SCAN.processScan(cropped, { mode: ed.mode, strength: Number(strength.value) });
         ed.processedCanvas = canvasFromImage(processed);
         const label = SCAN.toWidth(processed, WIDTH);
         ed.labelCanvas = canvasFromImage(label);
@@ -1156,8 +1250,9 @@
         drawEraseView(cropped);
 
         const rotTxt = ed.rotation ? ` · 회전 ${ed.rotation}°` : "";
-        info.textContent = `${cropped.width}×${cropped.height}${rotTxt}`;
-        cap.textContent = `라벨 ${label.width}×${label.height}px · ${modeSel.options[modeSel.selectedIndex].textContent}`;
+        const thTxt = ed.threshMode === "manual" ? ` · 임계값 ${ed.threshold}` : "";
+        info.textContent = `${cropped.width}×${cropped.height}${rotTxt}${thTxt}`;
+        cap.textContent = `라벨 ${label.width}×${label.height}px · ${ed.threshMode === "manual" ? "직접 이진화" : modeSel.options[modeSel.selectedIndex].textContent}`;
         if (o.onChange) o.onChange();
       } catch (err) {
         console.warn("스캔 보정 실패:", err);
@@ -1347,12 +1442,43 @@
   });
 
   /* ==================== 라벨 그리기 ==================== */
+
+  /** 우상단 미니 회독 체크박스 (□ 1차 □ 2차 □ 3차) */
+  function drawRoundsRow(y) {
+    const font = "700 11px Pretendard, sans-serif";
+    ctx.font = font;
+    const text = "□ 1차  □ 2차  □ 3차";
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = "#000";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(text, Math.max(12, WIDTH - 12 - tw), y);
+  }
+
+  /** 가위로 자르기 편한 절취선 (-------- ✂ --------) */
+  function drawCutLine(y) {
+    const pad = 12;
+    const mid = WIDTH / 2;
+    const font = "700 14px Pretendard, sans-serif";
+    ctx.font = font;
+    const sw = ctx.measureText("✂").width;
+    ctx.fillStyle = "#000";
+    for (let x = pad; x < mid - sw / 2 - 9; x += 13) ctx.fillRect(x, y, 7, 2);
+    for (let x = Math.ceil(mid + sw / 2 + 9); x < WIDTH - pad; x += 13) ctx.fillRect(x, y, 7, 2);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText("✂", mid, y - 6);
+    ctx.textAlign = "left";
+  }
+
   /** 제목 + 본문 + 힌트 (AI 재조판·직접 쓰기 공용) */
   function composeTextLabel(opts) {
     const title = String(opts.title || "").trim();
     const body = String(opts.body || "").trim();
     const hint = String(opts.hint || "").trim();
     const fsize = opts.fsize || 18;
+    const rounds = !!opts.rounds;
+    const cutline = !!opts.cutline;
     const pad = 12;
     const maxW = WIDTH - pad * 2;
 
@@ -1367,10 +1493,12 @@
     const hintLines = hint ? wrapLines(hint, maxW, hintFont) : [];
     const titleLines = title ? wrapLines(title, maxW, titleFont) : [];
     const titleLineH = Math.round(fsize * 1.25);
+    const roundH = rounds ? 19 : 0;
 
-    let h = pad * 2 + bodyLines.length * lineH;
+    let h = pad * 2 + roundH + bodyLines.length * lineH;
     if (titleLines.length) h += titleLines.length * titleLineH + 14;
     if (hintLines.length) h += 18 + 14 + hintLines.length * hintLineH;
+    if (cutline) h += 26;
     h = Math.max(h, 96);
 
     canvas.width = WIDTH;
@@ -1382,6 +1510,10 @@
     ctx.textAlign = "left";
 
     let y = pad;
+    if (rounds) {
+      drawRoundsRow(y);
+      y += roundH;
+    }
     if (titleLines.length) {
       ctx.font = titleFont;
       for (const ln of titleLines) {
@@ -1409,22 +1541,28 @@
         y += hintLineH;
       }
     }
+    if (cutline) drawCutLine(h - 20);
     thresholdCanvas(150);
     canvasPrintable = true;
     updateDim();
   }
 
   /** 스캔 사진 + 아래에 힌트 (도형·그래프용) */
-  function composeOverlayLabel(scanCanvas, hint, title) {
+  function composeOverlayLabel(scanCanvas, hint, title, opts) {
+    const o = opts || {};
+    const rounds = !!o.rounds;
+    const cutline = !!o.cutline;
     const pad = 12;
+    const roundH = rounds ? 19 : 0;
     const titleH = title ? 26 : 0;
     const hintFsize = 15;
     const hintLineH = 22;
     const maxW = WIDTH - pad * 2;
     const hintLines = hint ? wrapLines(hint, maxW, `500 ${hintFsize}px Pretendard, sans-serif`) : [];
     const hintBlockH = hintLines.length ? 20 + 14 + hintLines.length * hintLineH + pad : 0;
+    const cutH = cutline ? 24 : 0;
 
-    const h = Math.max(60, titleH + scanCanvas.height + hintBlockH);
+    const h = Math.max(60, roundH + titleH + scanCanvas.height + hintBlockH + cutH);
     canvas.width = WIDTH;
     canvas.height = h;
     ctx.fillStyle = "#fff";
@@ -1433,14 +1571,15 @@
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
 
+    if (rounds) drawRoundsRow(pad);
     if (title) {
       ctx.font = "800 16px Pretendard, sans-serif";
-      ctx.fillText(title, pad, 6);
+      ctx.fillText(title, pad, roundH + 6);
     }
-    ctx.drawImage(scanCanvas, 0, titleH, WIDTH, scanCanvas.height);
+    ctx.drawImage(scanCanvas, 0, roundH + titleH, WIDTH, scanCanvas.height);
 
     if (hintLines.length) {
-      let y = titleH + scanCanvas.height;
+      let y = roundH + titleH + scanCanvas.height;
       dashedLine(pad, y + 6, WIDTH - pad);
       y += 14;
       ctx.fillStyle = "#000";
@@ -1453,6 +1592,7 @@
         y += hintLineH;
       }
     }
+    if (cutline) drawCutLine(h - 20);
     thresholdCanvas(150);
     canvasPrintable = true;
     updateDim();
@@ -1460,28 +1600,103 @@
 
   let aiMode = "reformat";
   let restoreResultCanvas = null;   // AI 이미지 복원 결과(384px 흑백 라벨)
+  const WORDS = window.C15Words;
+  let wordStyle = loadPref("c15_word_style", "list") === "cards" ? "cards" : "list";
+
+  function aiExtraOpts() {
+    return {
+      rounds: $("#ai-rounds") ? $("#ai-rounds").checked : false,
+      cutline: $("#ai-cutline") ? $("#ai-cutline").checked : false
+    };
+  }
+
+  function measureText(text, font) {
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  }
+
+  /** C15Words.plan() 의 그리기 명령을 384px 캔버스에 옮긴다 */
+  function drawWordPlan(plan) {
+    canvas.width = WIDTH;
+    canvas.height = Math.max(1, plan.height);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, WIDTH, canvas.height);
+    ctx.textBaseline = "top";
+    for (const op of plan.ops) {
+      if (op.k === "text") {
+        ctx.fillStyle = "#000";
+        ctx.font = op.font;
+        ctx.textAlign = op.align || "left";
+        ctx.fillText(op.text, op.x, op.y);
+      } else if (op.k === "box") {
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(op.x + 0.5, op.y + 0.5, op.size, op.size);
+      } else if (op.k === "dot") {
+        ctx.fillStyle = "#000";
+        const gap = op.gap || 5, len = op.len || 2;
+        for (let x = op.x0; x + len <= op.x1; x += gap + len) ctx.fillRect(x, op.y, len, 1);
+      } else if (op.k === "cut") {
+        drawCutLine(op.y);
+      }
+    }
+    ctx.textAlign = "left";
+    thresholdCanvas(150);
+    canvasPrintable = true;
+    updateDim();
+  }
+
+  /** 단어장 텍스트 → 영단어 라벨. 넣은 단어 수를 돌려준다(0이면 그린 게 없음). */
+  function composeWordsLabel(text, opts) {
+    const o = opts || {};
+    const items = WORDS.parse(text);
+    if (!items.length) return 0;
+    const plan = WORDS.plan(items, {
+      style: wordStyle,
+      width: WIDTH,
+      pad: 12,
+      title: o.title || "",
+      measure: measureText
+    });
+    if (o.cutline) {
+      plan.ops.push({ k: "cut", y: plan.height - 8 });
+      plan.height += 20;
+    }
+    drawWordPlan(plan);
+    return items.length;
+  }
+
+  function renderAiWordsLabel() {
+    const title = $("#ai-title").value.trim();
+    const n = composeWordsLabel($("#ai-words").value, { title });
+    const countEl = $("#ai-word-count");
+    if (countEl) countEl.textContent = n + "단어";
+    if (!n) drawCanvasMessage("단어장 사진을 올리고\n'제미나이로 단어장 정리'를 누르거나\n아래에 단어를 직접 적어 줘.");
+  }
 
   function renderAiLabel() {
+    if (aiMode === "words") { renderAiWordsLabel(); return; }
     const title = $("#ai-title").value.trim();
     const problem = $("#ai-problem").value.trim();
     const wantHint = $("#ai-hint-on").checked;
     const hint = wantHint ? $("#ai-hint").value.trim() : "";
+    const extra = aiExtraOpts();
 
     if (aiMode === "restore") {
-      if (restoreResultCanvas) composeOverlayLabel(restoreResultCanvas, hint, title);
-      else if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title);
-      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17 });
+      if (restoreResultCanvas) composeOverlayLabel(restoreResultCanvas, hint, title, extra);
+      else if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title, extra);
+      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17, ...extra });
       else drawEmptyForTab("ai");
       return;
     }
     if (aiMode === "overlay") {
-      if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title);
-      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17 });
+      if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title, extra);
+      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17, ...extra });
       else drawEmptyForTab("ai");
       return;
     }
     if (!problem && !hint) { drawEmptyForTab("ai"); return; }
-    composeTextLabel({ title, body: problem, hint, fsize: 17 });
+    composeTextLabel({ title, body: problem, hint, fsize: 17, ...extra });
   }
 
   function renderImageLabel() {
@@ -1502,8 +1717,17 @@
   function renderWriteLabel() {
     const title = $("#txt-title").value.trim();
     const body = $("#txt-body").value;
+    const rounds = $("#txt-rounds").checked;
+    const cutline = $("#txt-cutline").checked;
     if (!title && !body.trim()) { drawEmptyForTab("text"); return; }
-    composeTextLabel({ title, body, hint: "", fsize: parseInt($("#txt-fsize").value, 10) });
+    composeTextLabel({ title, body, hint: "", fsize: parseInt($("#txt-fsize").value, 10), rounds, cutline });
+  }
+
+  function renderWordsLabel() {
+    const n = composeWordsLabel($("#txt-words").value, { cutline: $("#words-cutline").checked });
+    const countEl = $("#word-count");
+    if (countEl) countEl.textContent = n + "단어";
+    if (!n) drawCanvasMessage("단어를 한 줄에 하나씩 적어 줘.\n예) apple - 사과\n    abandon : 버리다");
   }
 
   function renderQrLabel() {
@@ -1571,6 +1795,7 @@
 
   function renderTextTab() {
     if (textMode === "qr") renderQrLabel();
+    else if (textMode === "words") renderWordsLabel();
     else renderWriteLabel();
   }
 
@@ -1679,6 +1904,7 @@
 
   function currentLabelTitle() {
     if (activeTab === "ai") {
+      if (aiMode === "words") return HIST.titleFrom([$("#ai-words").value], "영단어 라벨");
       return HIST.titleFrom([$("#ai-title").value, $("#ai-problem").value, $("#ai-hint").value], "AI 라벨");
     }
     if (activeTab === "image") {
@@ -1686,6 +1912,7 @@
     }
     if (activeTab === "text") {
       if (textMode === "qr") return HIST.titleFrom([$("#qr-title").value, $("#qr-content").value], "QR 라벨");
+      if (textMode === "words") return HIST.titleFrom([$("#txt-words").value], "영단어 라벨");
       return HIST.titleFrom([$("#txt-title").value, $("#txt-body").value], "텍스트 라벨");
     }
     return "라벨";
@@ -1747,6 +1974,9 @@
     $(sel).addEventListener("input", () => { if (activeTab === "ai") renderAiLabel(); });
   });
   $("#ai-hint-on").addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
+  ["#ai-rounds", "#ai-cutline"].forEach((sel) => {
+    $(sel).addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
+  });
 
   /* ---------- Gemini 키/모델 ---------- */
   const GKEY = "c15_gemini_key";
@@ -2044,11 +2274,18 @@
   /* 모드별 화면 구성 */
   function applyAiModeUi() {
     const restore = aiMode === "restore";
-    $("#ai-problem-field").hidden = aiMode === "overlay" || restore;
+    const words = aiMode === "words";
+    $("#ai-problem-field").hidden = aiMode === "overlay" || restore || words;
     $("#ai-restore-panel").hidden = !restore;
+    $("#ai-words-panel").hidden = !words;
     $("#ai-model-field").hidden = restore;
-    $("#ai-generate").hidden = restore;
+    $("#ai-generate").hidden = restore || words;
     $("#ai-restore-hint").hidden = !restore;
+    $("#ai-extra-row").hidden = words;
+    $("#ai-hint-on").parentElement.hidden = words;
+    const hintField = $("#ai-hint").closest(".field");
+    if (hintField) hintField.hidden = words;
+    if (words) { renderAiWordsLabel(); return; }
     if (!restore) return;
     refreshPaidKeyStatus();
     updateRestoreCostText();
@@ -2162,22 +2399,119 @@
   applyAiModeUi();
 
   /* ---------- 직접 쓰기 입력 ---------- */
+  function setTextMode(mode) {
+    textMode = mode === "qr" || mode === "words" ? mode : "write";
+    $$("#text-mode-seg button").forEach((x) => x.classList.toggle("on", x.dataset.tmode === textMode));
+    $("#tmode-write").hidden = textMode !== "write";
+    $("#tmode-qr").hidden = textMode !== "qr";
+    $("#tmode-words").hidden = textMode !== "words";
+    if (activeTab === "text") renderTextTab();
+  }
+
   $("#text-mode-seg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-tmode]");
     if (!b) return;
-    textMode = b.dataset.tmode;
-    $$("#text-mode-seg button").forEach((x) => x.classList.toggle("on", x === b));
-    $("#tmode-write").hidden = textMode !== "write";
-    $("#tmode-qr").hidden = textMode !== "qr";
-    if (activeTab === "text") renderTextTab();
+    setTextMode(b.dataset.tmode);
   });
 
   $("#txt-title").addEventListener("input", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
   $("#txt-body").addEventListener("input", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
+  $("#txt-rounds").addEventListener("change", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
+  $("#txt-cutline").addEventListener("change", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
   $("#txt-fsize").addEventListener("input", (e) => {
     $("#lbl-fsize").textContent = e.target.value + "px";
     savePref("c15_fsize", e.target.value);
     if (activeTab === "text" && textMode === "write") renderWriteLabel();
+  });
+
+  /* ---------- 영단어 모드 ---------- */
+  $("#txt-words").addEventListener("input", () => { if (activeTab === "text" && textMode === "words") renderWordsLabel(); });
+  $("#words-cutline").addEventListener("change", () => { if (activeTab === "text" && textMode === "words") renderWordsLabel(); });
+  $("#word-swap").addEventListener("click", () => {
+    const items = WORDS.parse($("#txt-words").value);
+    const swapped = items.map((it) => ({ word: it.meaning || "", meaning: it.word || "" })).filter((it) => it.word);
+    if (!swapped.length) { $("#word-count").textContent = "0단어"; return; }
+    $("#txt-words").value = WORDS.toLines(swapped);
+    renderWordsLabel();
+  });
+
+  /** 영단어 스타일 (AI·직접 쓰기 공용) */
+  function applyWordStyle(style) {
+    wordStyle = style === "cards" ? "cards" : "list";
+    savePref("c15_word_style", wordStyle);
+    ["#word-style-seg", "#ai-word-style-seg"].forEach((sel) => {
+      const box = $(sel);
+      if (!box) return;
+      [...box.querySelectorAll("button[data-wstyle]")].forEach((b) => b.classList.toggle("on", b.dataset.wstyle === wordStyle));
+    });
+    if (activeTab === "ai" && aiMode === "words") renderAiWordsLabel();
+    else if (activeTab === "text" && textMode === "words") renderWordsLabel();
+  }
+  ["#word-style-seg", "#ai-word-style-seg"].forEach((sel) => {
+    const box = $(sel);
+    if (!box) return;
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-wstyle]");
+      if (b) applyWordStyle(b.dataset.wstyle);
+    });
+  });
+  applyWordStyle(wordStyle);
+
+  /* AI 탭 영단어장 정리 */
+  function setWordsStatus(text, kind) {
+    const el = $("#ai-words-status");
+    el.textContent = text;
+    el.className = "gen-status show" + (kind ? " " + kind : "");
+  }
+
+  $("#ai-words").addEventListener("input", () => { if (activeTab === "ai" && aiMode === "words") renderAiWordsLabel(); });
+
+  const btnWords = $("#ai-words-generate");
+  btnWords.addEventListener("click", async () => {
+    if (btnWords.disabled) return;
+    if (!aiEditor.hasPhoto()) { setWordsStatus("먼저 단어장 사진을 찍거나 올려 줘. (1단계)", "err"); return; }
+    const key = geminiKey();
+    if (!key) {
+      $("#ai-keys").open = true;
+      $("#ai-key-input").focus();
+      setWordsStatus("Gemini API 키를 먼저 저장해 줘. 위 'Gemini API 키 설정'을 열고 AI Studio 무료 키를 붙여 넣으면 돼.", "err");
+      return;
+    }
+    const payload = aiEditor.geminiPayload();
+    if (!payload) { setWordsStatus("보정한 사진이 아직 없어. 사진을 다시 올려 줘.", "err"); return; }
+    btnWords.disabled = true;
+    const old = btnWords.textContent;
+    btnWords.textContent = "제미나이가 단어를 뽑는 중…";
+    setWordsStatus("사진에서 단어와 핵심 뜻을 뽑는 중… (5~20초)");
+    try {
+      const r = await GEM.requestWithFallback({
+        apiKey: key,
+        model: $("#ai-model").value,
+        prompt: GEM.buildPrompt({ words: true }),
+        imageBase64: payload.base64,
+        mime: payload.mime,
+        parseWords: true,
+        fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
+      });
+      const items = r.words && r.words.length ? r.words : WORDS.parse(r.text || "");
+      if (!items.length) throw new Error("사진에서 단어를 찾지 못했어. 단어가 크게 보이게 다시 찍어 줘.");
+      $("#ai-words").value = WORDS.toLines(items);
+      renderAiWordsLabel();
+      setWordsStatus(`단어 ${items.length}개 정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${r.parsed ? "" : " · JSON이 아니어서 글에서 추렸어"}. 아래에서 고칠 수 있어.`, "ok");
+    } catch (e) {
+      setWordsStatus(e && e.message ? e.message : String(e), "err");
+    } finally {
+      btnWords.disabled = false;
+      btnWords.textContent = old;
+    }
+  });
+
+  $("#ai-words-to-text").addEventListener("click", () => {
+    const text = $("#ai-words").value.trim();
+    if (!text) { setWordsStatus("먼저 단어를 정리하거나 직접 적어 줘.", "err"); return; }
+    $("#txt-words").value = text;
+    setTextMode("words");
+    setTab("text");
   });
   ["#qr-content", "#qr-title", "#qr-title-pos", "#qr-size"].forEach((sel) => {
     $(sel).addEventListener("input", () => { if (activeTab === "text" && textMode === "qr") renderQrLabel(); });
@@ -2919,7 +3253,7 @@
     const verEl = $("#app-version");
     if (verEl) verEl.textContent = "v" + APP_VERSION;
     const engEl = $("#engine-version");
-    if (engEl) engEl.textContent = "엔진 " + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
+    if (engEl) engEl.textContent = "엔진 v" + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
     setTab("ai");
     updateProtoBadge();
     renderDiagLast();

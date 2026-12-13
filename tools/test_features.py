@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "2026.12.13.5"
-CACHE = "c15-printer-v10"
+VERSION = "1.1.01"
+CACHE = "c15-printer-v11"
 
 JS_BOOT = r"""
 var __out = [];
@@ -78,6 +78,11 @@ JS_TESTS = r"""
   var E = globalThis.C15Erase, RS = globalThis.C15Restore;
   if (!E || !RS) {
     check("모듈 로드(erase·restore)", false, [!!E, !!RS].join(","));
+    return JSON.stringify(__out);
+  }
+  var WD = globalThis.C15Words;
+  if (!WD) {
+    check("모듈 로드(words)", false);
     return JSON.stringify(__out);
   }
 
@@ -597,6 +602,87 @@ JS_TESTS = r"""
     }
   })();
 
+  /* ---------------- 이진화 임계값 ---------------- */
+  var shadowImg = rgbaFromGray(120, 120, function (x, y) {
+    var bg = 90 + x * 1.2;                                   // 90~234 그라데이션 그림자
+    if (x >= 50 && x < 70 && y >= 50 && y < 70) return 25;    // 진한 잉크 사각형
+    if (x >= 20 && x < 30 && y >= 10 && y < 110) return 60;   // 배경보다 어둡지만 바닥(45)보다는 밝은 세로띄
+    return bg;
+  });
+  var thMid = SC.binarizeThreshold(shadowImg, 150);
+  var thHigh = SC.binarizeThreshold(shadowImg, 210);
+  var thLow = SC.binarizeThreshold(shadowImg, 60);
+  var inkCount = function (img) {
+    var c = 0;
+    for (var i = 0; i < img.data.length; i += 4) if (img.data[i] === 0) c++;
+    return c;
+  };
+  var onlyBW = share(thMid, function (v) { return v === 0 || v === 255; });
+  check("이진화: 0/255 만", onlyBW === 1, onlyBW);
+  check("이진화: 크기 유지", thMid.width === 120 && thMid.height === 120, thMid.width + "×" + thMid.height);
+  var bgWhite = 0, bgTotal = 0;
+  for (var by = 0; by < 120; by++) for (var bx = 0; bx < 120; bx++) {
+    if (bx >= 50 && bx < 70 && by >= 50 && by < 70) continue;
+    if (bx >= 18 && bx < 32) continue;
+    bgTotal++;
+    if (grayAt(thMid, bx, by) === 255) bgWhite++;
+  }
+  check("이진화: 그림자 배경 흰색", bgWhite / bgTotal > 0.98, (bgWhite / bgTotal * 100).toFixed(1) + "%");
+  var solid = true;
+  for (var sy = 52; sy < 68; sy++) for (var sx = 52; sx < 68; sx++) if (grayAt(thMid, sx, sy) !== 0) solid = false;
+  check("이진화: 진한 잉크 사각형 유지", solid);
+  check("이진화: 임계값↑ = 더 검게", inkCount(thHigh) > inkCount(thMid) && inkCount(thMid) >= inkCount(thLow),
+    [inkCount(thLow), inkCount(thMid), inkCount(thHigh)].join("/"));
+  check("이진화: 범위 밖 임계값도 안전", SC.binarizeThreshold(shadowImg, 999).width === 120 && SC.binarizeThreshold(shadowImg, -5).height === 120);
+  check("이진화: 자동 프리셋은 그대로", SC.processScan(shadowImg, { mode: "document", strength: 60 }).width === 120);
+
+  /* ---------------- 영단어 파싱 ---------------- */
+  var w1 = WD.parse("apple - 사과\nabandon : 버리다\ncompose, 구성하다\nrun\t달리다");
+  check("영단어 파싱 4개", w1.length === 4 && w1[0].word === "apple" && w1[0].meaning === "사과" && w1[2].meaning === "구성하다" && w1[3].meaning === "달리다",
+    JSON.stringify(w1));
+  var w2 = WD.parse("1. well-being - 웰빙\n* apply for : 지원하다\nsee you - 또 봐\nNULL");
+  check("영단어: 번호·불릿·하이픈 단어", w2[0].word === "well-being" && w2[0].meaning === "웰빙" && w2[1].word === "apply for" && w2[2].word === "see you" && w2[3].word === "NULL" && w2[3].meaning === "",
+    JSON.stringify(w2));
+  var w3 = WD.parse("apple 사과\n\napple - 중복\nhello");
+  check("영단어: 공백 구분·빈 줄·중복 제거", w3.length === 2 && w3[0].meaning === "사과" && w3[1].word === "hello", JSON.stringify(w3));
+  check("영단어: 줄로 돌리기", WD.toLines(w1).split("\n")[0] === "apple - 사과" && WD.toLines([{ word: "run", meaning: "" }]) === "run", WD.toLines(w1));
+
+  /* ---------------- 영단어 레이아웃 ---------------- */
+  var items = WD.parse("apple - 사과\nabandon - 버리다\ncompose - 구성하다");
+  var pl = WD.plan(items, { style: "list" });
+  var texts = pl.ops.filter(function (o) { return o.k === "text"; });
+  check("리스트형: 단어·뜻 모두", pl.style === "list" && texts.length === 6 && pl.height >= 96, texts.length + "줄 / " + pl.height + "px");
+  check("리스트형: 암기 체크박스 □", pl.ops.filter(function (o) { return o.k === "box"; }).length === 3);
+  check("리스트형: 얇은 구분 점선", pl.ops.filter(function (o) { return o.k === "dot"; }).length === 2);
+  var pc = WD.plan(items, { style: "cards" });
+  check("카드형: 단어·뜻·절취선", pc.style === "cards" && pc.ops.filter(function (o) { return o.k === "cut"; }).length === 2 && pc.ops.filter(function (o) { return o.k === "text"; }).length === 6,
+    pc.ops.length + "ops");
+  check("카드형: 세로로 더 길다", pc.height > pl.height, pl.height + " < " + pc.height);
+  check("카드형: 접는 점선", pc.ops.filter(function (o) { return o.k === "dot"; }).length >= 3);
+  var longWord = WD.plan([{ word: "pneumonoultramicroscopicsilicovolcanoconiosis", meaning: "" }], { style: "cards" });
+  var wfs = parseInt(/(\d+)px/.exec(longWord.ops[0].font)[1], 10);
+  check("카드형: 긴 단어 글자 줄임", wfs < 26 && wfs >= 14, wfs + "px");
+  var longMean = WD.plan([{ word: "x", meaning: "아주 긴 뜻을 여러 줄로 나누어야 하는 경우를 보는 테스트입니다 정말로 길게 써 봅니다" }], { style: "cards" });
+  check("카드형: 긴 뜻 여러 줄", longMean.ops.filter(function (o) { return o.k === "text"; }).length >= 3,
+    longMean.ops.filter(function (o) { return o.k === "text"; }).length + "줄");
+  var titled = WD.plan(items, { style: "list", title: "DAY 21" });
+  check("영단어 라벨 제목", titled.ops[0].text === "DAY 21" && titled.height > pl.height, titled.height + "px");
+  check("빈 단어장은 높이 0", WD.plan([], { style: "list" }).height === 0);
+
+  /* ---------------- Gemini 힌트·단어장 ---------------- */
+  check("힌트 20자 프롬프트", /20자 이내/.test(G.buildPrompt({})) && /20자 이내/.test(G.buildPrompt({ hintOnly: true })));
+  check("힌트 끄면 힌트 규칙 없음", !/20자/.test(G.buildPrompt({ includeHint: false })));
+  check("단어장 프롬프트 JSON", /"words"/.test(G.buildPrompt({ words: true })) && /meaning/.test(G.buildPrompt({ words: true })));
+  var pw = G.parseWordsResult('```json\n{"words":[{"word":"apple","meaning":"사과"},{"word":"run","meaning":"달리다"},{"word":"apple","meaning":"중복"}]}\n```');
+  check("단어 JSON 파싱·중복 제거", pw.parsed && pw.words.length === 2 && pw.words[0].meaning === "사과", JSON.stringify(pw.words));
+  var pw2 = G.parseWordsResult('["apple","banana"]');
+  check("단어 문자열 배열", pw2.parsed && pw2.words.length === 2 && pw2.words[1].word === "banana", JSON.stringify(pw2.words));
+  var pw3 = G.parseWordsResult("apple - 사과\nrun - 달리다");
+  check("단어 JSON 아니면 폴백 텍스트", !pw3.parsed && /apple/.test(pw3.text), pw3.text.slice(0, 20));
+  var pwEmpty = false;
+  try { G.parseWordsResult("   "); } catch (e) { pwEmpty = /비어/.test(e.message); }
+  check("단어 빈 답 오류", pwEmpty);
+
   return JSON.stringify(__out);
 })()
 """
@@ -719,14 +805,17 @@ def file_checks(results):
     sw = (ROOT / "sw.js").read_text(encoding="utf-8")
     manifest = (ROOT / "manifest.json").read_text(encoding="utf-8")
     restore_js = (ROOT / "restore.js").read_text(encoding="utf-8")
+    scan_js = (ROOT / "scan.js").read_text(encoding="utf-8")
+    gemini_js = (ROOT / "gemini.js").read_text(encoding="utf-8")
+    words_js = (ROOT / "words.js").read_text(encoding="utf-8")
 
     results.append(("index APP_VERSION", f'APP_VERSION = "{VERSION}"' in html, VERSION))
     results.append(("footer 버전 표기", f'v{VERSION}' in html, VERSION))
     results.append(("sw 캐시 이름", f'CACHE = "{CACHE}"' in sw, CACHE))
     results.append(("sw CODE_VERSION", f'CODE_VERSION = "{VERSION}"' in sw, VERSION))
-    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js", "protocol.js"):
+    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "protocol.js"):
         results.append((f"script 로드 {mod}", f'./{mod}?v={VERSION}' in html, ""))
-    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js")), ""))
+    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js")), ""))
 
     tabs = re.findall(r'<button class="tab[^"]*" data-tab="([a-z]+)"', html)
     results.append(("탭 4개 순서", tabs == ["ai", "image", "text", "history"], " → ".join(tabs)))
@@ -773,11 +862,30 @@ def file_checks(results):
                     not re.search(r"\bsk-[A-Za-z0-9]{16,}", restore_js), ""))
     results.append(("복원 모델 단가·특성 데이터", all(k in restore_js for k in ("FLUX-2-klein-9b", "Qwen-Image-3.0-Pro", "FLUX-2-pro", "gpt-image-2.5/flare/edit")), ""))
 
+    # 이진화 임계값 슬라이더
+    results.append(("이진화 함수(scan.js)", "function binarizeThreshold" in scan_js and "binarizeThreshold" in scan_js.split("root.C15Scan")[-1], ""))
+    results.append(("이진화 슬라이더 60~220(AI·이미지)", html.count('id="ai-thresh"') == 1 and html.count('id="img-thresh"') == 1 and html.count('min="60" max="220"') == 2, ""))
+    results.append(("이진화 자동 복귀", 'id="ai-thresh-auto"' in html and 'id="img-thresh-auto"' in html, ""))
+    results.append(("임계값 직접 모드", "threshMode === \"manual\"" in html and "SCAN.binarizeThreshold(cropped" in html, ""))
+
+    # 회독 체크박스 · 절취선
+    results.append(("회독 체크박스 토글", 'id="ai-rounds"' in html and 'id="txt-rounds"' in html and "□ 1차  □ 2차  □ 3차" in html, ""))
+    results.append(("절취선 토글", 'id="ai-cutline"' in html and 'id="txt-cutline"' in html and "✂" in html and "function drawCutLine" in html, ""))
+
+    # 영단어 모드
+    results.append(("직접 쓰기 영단어 전환", 'data-tmode="words"' in html and 'id="tmode-words"' in html and "textMode === \"words\"" in html, ""))
+    results.append(("영단어 두 출력 형태", html.count('data-wstyle="list"') == 2 and html.count('data-wstyle="cards"') == 2 and 'class="seg word-style"' in html, ""))
+    results.append(("AI 탭 영단어장 정리", 'data-aimode="words"' in html and 'id="ai-words-panel"' in html and 'id="ai-words-generate"' in html, ""))
+    results.append(("AI → 직접 쓰기 영단어 연결", 'id="ai-words-to-text"' in html and 'setTextMode("words")' in html, ""))
+    results.append(("단어장 모듈(words.js)", "C15Words" in words_js and './words.js?v=' in html and './words.js?v=' in sw, ""))
+    results.append(("Gemini 20자 힌트 규칙", "20자 이내" in gemini_js, ""))
+    results.append(("Gemini 단어장 프롬프트", "WORDS_PROMPT" in gemini_js and "parseWordsResult" in gemini_js, ""))
+
 
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     raw = ctx.eval(JS_TESTS)
