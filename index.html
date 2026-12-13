@@ -901,7 +901,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.01</span>
+      <span class="ver-text" id="app-version">v1.1.1</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -911,17 +911,17 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.01"></script>
-<script src="./qr.js?v=1.1.01"></script>
-<script src="./scan.js?v=1.1.01"></script>
-<script src="./erase.js?v=1.1.01"></script>
-<script src="./restore.js?v=1.1.01"></script>
-<script src="./gemini.js?v=1.1.01"></script>
-<script src="./words.js?v=1.1.01"></script>
-<script src="./history.js?v=1.1.01"></script>
+<script src="./protocol.js?v=1.1.1"></script>
+<script src="./qr.js?v=1.1.1"></script>
+<script src="./scan.js?v=1.1.1"></script>
+<script src="./erase.js?v=1.1.1"></script>
+<script src="./restore.js?v=1.1.1"></script>
+<script src="./gemini.js?v=1.1.1"></script>
+<script src="./words.js?v=1.1.1"></script>
+<script src="./history.js?v=1.1.1"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.01";
+  const APP_VERSION = "1.1.1";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1472,12 +1472,12 @@ compose : 구성하다"></textarea>
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(cx - 3.6, y - s + 2.2);
-    ctx.lineTo(cx + 8, y - 1.5);
+    ctx.moveTo(cx - 3.6, y + s - 2.2);   // 아래 손잡이 → 위쪽 날 끝 (가운데서 교차)
+    ctx.lineTo(cx + 9, y - 2.6);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(cx - 3.6, y + s - 2.2);
-    ctx.lineTo(cx + 8, y + 1.5);
+    ctx.moveTo(cx - 3.6, y - s + 2.2);   // 위 손잡이 → 아래쪽 날 끝
+    ctx.lineTo(cx + 9, y + 2.6);
     ctx.stroke();
     ctx.restore();
   }
@@ -1485,7 +1485,7 @@ compose : 구성하다"></textarea>
   function drawCutLine(y) {
     const pad = 12;
     const mid = WIDTH / 2;
-    const gap = 22;                       // 가위 자리
+    const gap = 24;                       // 가위 자리
     ctx.fillStyle = "#000";
     for (let x = pad; x < mid - gap; x += 13) ctx.fillRect(x, y, 7, 2);
     for (let x = Math.ceil(mid + gap); x < WIDTH - pad; x += 13) ctx.fillRect(x, y, 7, 2);

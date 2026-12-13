@@ -14,7 +14,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.01"
+VERSION = "1.1.1"
 CACHE = "c15-printer-v11"
 
 JS_BOOT = r"""

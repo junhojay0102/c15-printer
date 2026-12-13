@@ -8,7 +8,7 @@
 const CACHE = "c15-printer-v11";
 
 // 버전이 바뀔 때 함께 바뀌는 주소(캐시 무효화용). index.html 의 <script> 태그와 맞춘다.
-const CODE_VERSION = "1.1.01";
+const CODE_VERSION = "1.1.1";
 
 const PRECACHE = [
   "./",
