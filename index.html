@@ -1105,7 +1105,7 @@
       eraseView.height = cropped.height;
       const g = eraseView.getContext("2d");
       g.putImageData(toImageData(cropped), 0, 0);
-      eraseCapText();
+      updateEraseInfo();
     }
 
     let timer = null;
