@@ -1,7 +1,7 @@
 {
   "name": "C15 라벨 프린터",
   "short_name": "C15 프린터",
-  "description": "Mertouch C15 블루투스 열전사 프린터로 오답 라벨을 바로 뽑는 앱",
+  "description": "문제집 사진을 AI로 정리해 문제·힌트 라벨과 QR 라벨로 뽑는 C15 블루투스 열전사 프린터 앱",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
