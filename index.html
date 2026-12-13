@@ -901,7 +901,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.1</span>
+      <span class="ver-text" id="app-version">v1.1.2</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -911,17 +911,18 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.1"></script>
-<script src="./qr.js?v=1.1.1"></script>
-<script src="./scan.js?v=1.1.1"></script>
-<script src="./erase.js?v=1.1.1"></script>
-<script src="./restore.js?v=1.1.1"></script>
-<script src="./gemini.js?v=1.1.1"></script>
-<script src="./words.js?v=1.1.1"></script>
-<script src="./history.js?v=1.1.1"></script>
+<script src="./protocol.js?v=1.1.2"></script>
+<script src="./qr.js?v=1.1.2"></script>
+<script src="./scan.js?v=1.1.2"></script>
+<script src="./erase.js?v=1.1.2"></script>
+<script src="./restore.js?v=1.1.2"></script>
+<script src="./gemini.js?v=1.1.2"></script>
+<script src="./words.js?v=1.1.2"></script>
+<script src="./history.js?v=1.1.2"></script>
+<script src="./math.js?v=1.1.2"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.1";
+  const APP_VERSION = "1.1.2";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1025,6 +1026,54 @@ compose : 구성하다"></textarea>
       if (cur) out.push(cur);
     }
     return out;
+  }
+
+  /* ---------- 수식(위첨자·아래첨자·가로선 분수) ---------- */
+
+  const MATH = window.C15Math;
+  const RICH_LEAD = (fsize) => Math.max(2, Math.round(fsize * 0.16));
+
+  /** 텍스트 → 줄 목록. 수식이 있으면 C15Math 로, 없으면 기존 글자 줄바꿈 그대로. */
+  function richLines(text, maxW, fsize, weight) {
+    const out = [];
+    const measure = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
+    for (const para of String(text).split("\n")) {
+      if (!para) { out.push({ plain: "" }); continue; }
+      const segs = MATH ? MATH.parseLine(para) : null;
+      if (!segs || !segs.some((s) => s.k !== "text")) {
+        const font = `${weight} ${fsize}px Pretendard, sans-serif`;
+        for (const ln of wrapLines(para, maxW, font)) out.push({ plain: ln });
+        continue;
+      }
+      for (const ln of MATH.wrap(segs, maxW, { fsize, weight, measure })) out.push(ln);
+    }
+    return out;
+  }
+
+  /** 줄 하나의 높이 — 수식 줄은 위첨자·분수 높이에 맞춰 여유를 준다 */
+  function richHeight(ln, fsize, lineH) {
+    if (ln.plain !== undefined) return lineH;
+    return Math.round(ln.asc + ln.desc) + RICH_LEAD(fsize) * 2;
+  }
+
+  /** 줄 하나 그리기 (plain 이면 기존 방식, 수식 줄이면 기준선 기준 op) */
+  function drawRichLine(ln, x, top, fsize, plainFont) {
+    if (ln.plain !== undefined) {
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+      ctx.font = plainFont;
+      ctx.fillText(ln.plain, x, top);
+      return;
+    }
+    const lead = RICH_LEAD(fsize);
+    const base = top + lead + ln.asc;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    for (const op of ln.ops) {
+      if (op.k === "bar") ctx.fillRect(x + op.x, base + op.y, op.w, op.h);
+      else { ctx.font = op.font; ctx.fillText(op.text, x + op.x, base + op.y); }
+    }
+    ctx.textBaseline = "top";
   }
 
   function thresholdCanvas(thresh) {
@@ -1504,21 +1553,29 @@ compose : 구성하다"></textarea>
     const maxW = WIDTH - pad * 2;
 
     const bodyFont = `600 ${fsize}px Pretendard, sans-serif`;
-    const titleFont = `800 ${Math.min(fsize + 3, 26)}px Pretendard, sans-serif`;
+    const titleFsize = Math.min(fsize + 3, 26);
+    const titleFont = `800 ${titleFsize}px Pretendard, sans-serif`;
     const hintFsize = Math.max(13, fsize - 2);
     const hintFont = `500 ${hintFsize}px Pretendard, sans-serif`;
     const lineH = Math.round(fsize * 1.45);
     const hintLineH = Math.round(hintFsize * 1.5);
 
-    const bodyLines = body ? wrapLines(body, maxW, bodyFont) : [];
-    const hintLines = hint ? wrapLines(hint, maxW, hintFont) : [];
-    const titleLines = title ? wrapLines(title, maxW, titleFont) : [];
+    const bodyLines = body ? richLines(body, maxW, fsize, 600) : [];
+    const hintLines = hint ? richLines(hint, maxW, hintFsize, 500) : [];
+    const titleLines = title ? richLines(title, maxW, titleFsize, 800) : [];
     const titleLineH = Math.round(fsize * 1.25);
     const roundH = rounds ? 19 : 0;
 
-    let h = pad * 2 + roundH + bodyLines.length * lineH;
-    if (titleLines.length) h += titleLines.length * titleLineH + 14;
-    if (hintLines.length) h += 18 + 14 + hintLines.length * hintLineH;
+    let h = pad * 2 + roundH;
+    for (const ln of bodyLines) h += richHeight(ln, fsize, lineH);
+    if (titleLines.length) {
+      for (const ln of titleLines) h += richHeight(ln, titleFsize, titleLineH);
+      h += 14;
+    }
+    if (hintLines.length) {
+      h += 18 + 14;
+      for (const ln of hintLines) h += richHeight(ln, hintFsize, hintLineH);
+    }
     if (cutline) h += 26;
     h = Math.max(h, 96);
 
@@ -1536,18 +1593,16 @@ compose : 구성하다"></textarea>
       y += roundH;
     }
     if (titleLines.length) {
-      ctx.font = titleFont;
       for (const ln of titleLines) {
-        ctx.fillText(ln, pad, y);
-        y += titleLineH;
+        drawRichLine(ln, pad, y, titleFsize, titleFont);
+        y += richHeight(ln, titleFsize, titleLineH);
       }
       dashedLine(pad, y, WIDTH - pad);
       y += 12;
     }
-    ctx.font = bodyFont;
     for (const ln of bodyLines) {
-      ctx.fillText(ln, pad, y);
-      y += lineH;
+      drawRichLine(ln, pad, y, fsize, bodyFont);
+      y += richHeight(ln, fsize, lineH);
     }
     if (hintLines.length) {
       y += 8;
@@ -1556,10 +1611,9 @@ compose : 구성하다"></textarea>
       ctx.font = "800 11px Pretendard, sans-serif";
       ctx.fillText("힌트", pad, y);
       y += 14;
-      ctx.font = hintFont;
       for (const ln of hintLines) {
-        ctx.fillText(ln, pad, y);
-        y += hintLineH;
+        drawRichLine(ln, pad, y, hintFsize, hintFont);
+        y += richHeight(ln, hintFsize, hintLineH);
       }
     }
     if (cutline) drawCutLine(h - 20);
@@ -1579,8 +1633,11 @@ compose : 구성하다"></textarea>
     const hintFsize = 15;
     const hintLineH = 22;
     const maxW = WIDTH - pad * 2;
-    const hintLines = hint ? wrapLines(hint, maxW, `500 ${hintFsize}px Pretendard, sans-serif`) : [];
-    const hintBlockH = hintLines.length ? 20 + 14 + hintLines.length * hintLineH + pad : 0;
+    const hintFont = `500 ${hintFsize}px Pretendard, sans-serif`;
+    const hintLines = hint ? richLines(hint, maxW, hintFsize, 500) : [];
+    let hintTextH = 0;
+    for (const ln of hintLines) hintTextH += richHeight(ln, hintFsize, hintLineH);
+    const hintBlockH = hintLines.length ? 20 + 14 + hintTextH + pad : 0;
     const cutH = cutline ? 24 : 0;
 
     const h = Math.max(60, roundH + titleH + scanCanvas.height + hintBlockH + cutH);
@@ -1607,10 +1664,9 @@ compose : 구성하다"></textarea>
       ctx.font = "800 11px Pretendard, sans-serif";
       ctx.fillText("힌트", pad, y);
       y += 14;
-      ctx.font = `500 ${hintFsize}px Pretendard, sans-serif`;
       for (const ln of hintLines) {
-        ctx.fillText(ln, pad, y);
-        y += hintLineH;
+        drawRichLine(ln, pad, y, hintFsize, hintFont);
+        y += richHeight(ln, hintFsize, hintLineH);
       }
     }
     if (cutline) drawCutLine(h - 20);

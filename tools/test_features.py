@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.1"
-CACHE = "c15-printer-v11"
+VERSION = "1.1.2"
+CACHE = "c15-printer-v12"
 
 JS_BOOT = r"""
 var __out = [];
@@ -83,6 +83,11 @@ JS_TESTS = r"""
   var WD = globalThis.C15Words;
   if (!WD) {
     check("모듈 로드(words)", false);
+    return JSON.stringify(__out);
+  }
+  var M = globalThis.C15Math;
+  if (!M) {
+    check("모듈 로드(math)", false);
     return JSON.stringify(__out);
   }
 
@@ -669,6 +674,111 @@ JS_TESTS = r"""
   check("영단어 라벨 제목", titled.ops[0].text === "DAY 21" && titled.height > pl.height, titled.height + "px");
   check("빈 단어장은 높이 0", WD.plan([], { style: "list" }).height === 0);
 
+  /* ---------------- 수식: 위첨자·아래첨자·분수 파싱 ---------------- */
+  function kinds(segs) { return segs.map(function (s) { return s.k; }).join(","); }
+  function firstSeg(segs, k) { for (var si = 0; si < segs.length; si++) if (segs[si].k === k) return segs[si]; return null; }
+  function pxOf(op) { return parseInt(/(\d+)px/.exec(op.font)[1], 10); }
+  function barOf(lay) { for (var oi = 0; oi < lay.ops.length; oi++) if (lay.ops[oi].k === "bar") return lay.ops[oi]; return null; }
+
+  check("수식: x^2 위첨자", kinds(M.parseLine("x^2")) === "text,sup" && firstSeg(M.parseLine("x^2"), "sup").text === "2", JSON.stringify(M.parseLine("x^2")));
+  check("수식: 2^10 위첨자", firstSeg(M.parseLine("2^10"), "sup").text === "10");
+  check("수식: x^-1 위첨자", firstSeg(M.parseLine("x^-1"), "sup").text === "-1");
+  check("수식: a^(n+1) 괄호 벗겨 위첨자", kinds(M.parseLine("a^(n+1)")) === "text,sup" && firstSeg(M.parseLine("a^(n+1)"), "sup").text === "n+1", JSON.stringify(M.parseLine("a^(n+1)")));
+  check("수식: x^{2n} 중괄호 벗겨 위첨자", firstSeg(M.parseLine("x^{2n}"), "sup").text === "2n");
+  check("수식: 아래첨자 a_1", kinds(M.parseLine("a_1")) === "text,sub" && firstSeg(M.parseLine("a_1"), "sub").text === "1");
+  check("수식: 아래첨자 a_n", firstSeg(M.parseLine("a_n"), "sub").text === "n");
+  check("수식: 아래첨자 a_(k+1)", firstSeg(M.parseLine("a_(k+1)"), "sub").text === "k+1", JSON.stringify(M.parseLine("a_(k+1)")));
+  check("수식 아님: word_list", M.parseLine("word_list").length === 1 && M.parseLine("word_list")[0].text === "word_list");
+  check("수식 아님: my_var·snake_case", !M.hasMath("my_var") && !M.hasMath("snake_case"), JSON.stringify(M.parseLine("snake_case")));
+
+  check("수식: (a)/(b) 분수", kinds(M.parseLine("(a)/(b)")) === "frac");
+  var pf = M.parseLine("(x+1)/(x-1)");
+  check("수식: (x+1)/(x-1) 분자·분모", pf.length === 1 && pf[0].k === "frac" && pf[0].num[0].text === "x+1" && pf[0].den[0].text === "x-1", JSON.stringify(pf));
+  var mf = M.parseLine("\\frac{a}{b}");
+  check("수식: \\frac{a}{b}", mf.length === 1 && mf[0].k === "frac" && mf[0].num[0].text === "a" && mf[0].den[0].text === "b", JSON.stringify(mf));
+  var mf2 = M.parseLine("\\frac{x+1}{x-1}");
+  check("수식: \\frac{x+1}{x-1}", mf2.length === 1 && mf2[0].num[0].text === "x+1" && mf2[0].den[0].text === "x-1");
+  check("수식: 1/2·3/4 분수", kinds(M.parseLine("1/2")) === "frac" && kinds(M.parseLine("3/4")) === "frac");
+  check("수식: x/2·2x/3 분수", kinds(M.parseLine("x/2")) === "frac" && firstSeg(M.parseLine("2x/3"), "frac").num[0].text === "2x", JSON.stringify(M.parseLine("2x/3")));
+
+  check("수식 아님: 날짜 2026/12/13", !M.hasMath("2026/12/13") && M.parseLine("2026/12/13")[0].text === "2026/12/13");
+  check("수식 아님: URL", !M.hasMath("https://junhojay0102.github.io/c15-printer/"));
+  check("수식 아님: 1/2/3", !M.hasMath("1/2/3"));
+  check("수식 아님: 남/여", !M.hasMath("남/여"));
+  check("수식 아님: A/B", !M.hasMath("A/B") && M.parseLine("A/B")[0].text === "A/B");
+  check("수식 아님: '3/4컵'은 분수", M.hasMath("3/4컵"), JSON.stringify(M.parseLine("3/4컵")));
+
+  var big = M.parseLine("x^2 + (1)/(2)x - (x+1)/(x-1) = 0");
+  check("수식: 한 줄 혼합 파싱", kinds(big).split(",").filter(function (k) { return k === "sup"; }).length === 1 &&
+    kinds(big).split(",").filter(function (k) { return k === "frac"; }).length === 2, kinds(big));
+  check("수식: hasMath", M.hasMath("x^2 + (1)/(2)x") && !M.hasMath("그냥 한글 문장입니다. 수식 없음"));
+  var nested = M.layout(M.parseLine("\\frac{\\frac{1}{2}}{3}"), { fsize: 17 });
+  check("수식: 중첩 분수 안전", nested.ops.filter(function (o) { return o.k === "bar"; }).length === 2 && nested.width > 0);
+
+  /* ---------------- 수식 레이아웃 ---------------- */
+  var Lsup = M.layout(M.parseLine("x^2"), { fsize: 17 });
+  var supOp = null, baseOp = null;
+  for (var oi2 = 0; oi2 < Lsup.ops.length; oi2++) {
+    var o2 = Lsup.ops[oi2];
+    if (o2.k === "text" && o2.text === "x") baseOp = o2;
+    if (o2.k === "text" && o2.text === "2") supOp = o2;
+  }
+  var supPx = pxOf(supOp);
+  check("위첨자 글자 62~68% (최소 12px)", supPx >= 12 && supPx <= Math.ceil(17 * 0.68), supPx + "px (" + (supPx / 17).toFixed(2) + ")");
+  check("위첨자 위로 올림", supOp && supOp.y < 0 && supOp.y <= -Math.round(17 * 0.4), supOp && supOp.y + "px");
+  check("위첨자 줄높이 여유", Lsup.asc >= 17 * 0.8 + 3, Lsup.asc.toFixed(1));
+  var Lsup24 = M.layout(M.parseLine("x^{2n}"), { fsize: 24 });
+  var sup24 = null;
+  for (var oi3 = 0; oi3 < Lsup24.ops.length; oi3++) if (Lsup24.ops[oi3].text === "2n") sup24 = Lsup24.ops[oi3];
+  check("위첨자 24px 에서도 66%", Math.abs(pxOf(sup24) / 24 - 0.66) <= 0.02, pxOf(sup24) + "px");
+
+  var Lsub = M.layout(M.parseLine("a_(k+1)"), { fsize: 17 });
+  var subOp = null;
+  for (var oi4 = 0; oi4 < Lsub.ops.length; oi4++) if (Lsub.ops[oi4].text === "k+1") subOp = Lsub.ops[oi4];
+  check("아래첨자 아래로 내림", subOp && subOp.y > 0, subOp && subOp.y + "px");
+  check("아래첨자 글자 최소 12px", pxOf(subOp) >= 12, pxOf(subOp) + "px");
+
+  var Lfr = M.layout(M.parseLine("(x+1)/(x-1)"), { fsize: 17 });
+  var bar = barOf(Lfr), numOp = null, denOp = null;
+  for (var oi5 = 0; oi5 < Lfr.ops.length; oi5++) {
+    var o5 = Lfr.ops[oi5];
+    if (o5.k !== "text") continue;
+    if (o5.y < bar.y) numOp = o5; else if (o5.y > bar.y) denOp = o5;
+  }
+  var frPx = pxOf(numOp);
+  check("분수 가로선 2px 검정", !!bar && bar.h === 2 && bar.w >= 20, bar && bar.w.toFixed(1) + "×" + bar.h);
+  check("분수 분자 위·분모 아래", numOp && denOp && numOp.text === "x+1" && denOp.text === "x-1" && numOp.y < bar.y && denOp.y > bar.y,
+    [numOp && numOp.y, bar.y, denOp && denOp.y].join("/"));
+  check("분수 글씨 최소 13px", frPx >= 13 && frPx <= 17, frPx + "px");
+  check("분수 겹침 없음(분자 아래 = 선 위)", numOp.y + Math.round(frPx * 0.26) <= bar.y && bar.y + bar.h <= denOp.y - Math.round(frPx * 0.8),
+    (numOp.y + Math.round(frPx * 0.26)) + " ≤ " + bar.y + " · " + (bar.y + bar.h) + " ≤ " + (denOp.y - Math.round(frPx * 0.8)));
+  check("분수 줄높이 > 일반 줄높이", Lfr.asc + Lfr.desc > 17 * 1.45, (Lfr.asc + Lfr.desc).toFixed(1) + " > " + (17 * 1.45).toFixed(1));
+  var Lsmall = M.layout(M.parseLine("\\frac{1}{2}"), { fsize: 12 });
+  check("작은 본문에서도 분수 13px", pxOf(firstSeg2(Lsmall.ops, "text")) >= 13 && barOf(Lsmall).h === 2, pxOf(firstSeg2(Lsmall.ops, "text")) + "px");
+  function firstSeg2(ops, k) { for (var fi = 0; fi < ops.length; fi++) if (ops[fi].k === k) return ops[fi]; return null; }
+  var LsupSmall = M.layout(M.parseLine("x^2"), { fsize: 10 });
+  check("작은 본문에서도 위첨자 12px", LsupSmall.ops.length === 2 && pxOf(LsupSmall.ops[1]) >= 12, pxOf(LsupSmall.ops[1]) + "px");
+
+  /* ---------------- 수식 줄바꿈 ---------------- */
+  var longSegs = M.parseLine("x^2 + (1)/(2)x - (x+1)/(x-1) = 0 을 풀면 아주 긴 설명이 이어지고 384px 폭에서도 줄이 넘치지 않아야 한다");
+  var wl = M.wrap(longSegs, 360, { fsize: 17 });
+  var tooWide = wl.filter(function (l) { return l.width > 360.01; });
+  check("수식 줄바꿈 폭 안쪽", wl.length >= 2 && tooWide.length === 0, wl.length + "줄 / 최대 " + Math.max.apply(null, wl.map(function (l) { return Math.round(l.width); })) + "px");
+  var splitFrac = wl.filter(function (l) {
+    var bars = l.ops.filter(function (o) { return o.k === "bar"; }).length;
+    var txt = l.ops.filter(function (o) { return o.k === "text"; }).length;
+    return bars > 0 && txt < bars * 2;
+  });
+  check("분수는 줄에서 쪼개지지 않음", splitFrac.length === 0, splitFrac.length + "줄");
+  var supLines = M.wrap(M.parseLine("가나다라마바사아자차카타파하 x^2 가나다라마바사아자차카타파하"), 200, { fsize: 17 });
+  var loneSup = supLines.filter(function (l) {
+    var s = l.ops.filter(function (o) { return o.k === "text" && o.text === "2"; });
+    return s.length && s[0].x === 0;
+  });
+  check("위첨자는 밑 글자와 붙어 다님", loneSup.length === 0, supLines.length + "줄");
+  var blank = M.wrap(M.parseLine(""), 360, { fsize: 17 });
+  check("빈 줄 안전", blank.length === 1 && blank[0].width === 0);
+
   /* ---------------- Gemini 힌트·단어장 ---------------- */
   check("힌트 20자 프롬프트", /20자 이내/.test(G.buildPrompt({})) && /20자 이내/.test(G.buildPrompt({ hintOnly: true })));
   check("힌트 끄면 힌트 규칙 없음", !/20자/.test(G.buildPrompt({ includeHint: false })));
@@ -808,14 +918,15 @@ def file_checks(results):
     scan_js = (ROOT / "scan.js").read_text(encoding="utf-8")
     gemini_js = (ROOT / "gemini.js").read_text(encoding="utf-8")
     words_js = (ROOT / "words.js").read_text(encoding="utf-8")
+    math_js = (ROOT / "math.js").read_text(encoding="utf-8")
 
     results.append(("index APP_VERSION", f'APP_VERSION = "{VERSION}"' in html, VERSION))
     results.append(("footer 버전 표기", f'v{VERSION}' in html, VERSION))
     results.append(("sw 캐시 이름", f'CACHE = "{CACHE}"' in sw, CACHE))
     results.append(("sw CODE_VERSION", f'CODE_VERSION = "{VERSION}"' in sw, VERSION))
-    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "protocol.js"):
+    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "protocol.js"):
         results.append((f"script 로드 {mod}", f'./{mod}?v={VERSION}' in html, ""))
-    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js")), ""))
+    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js")), ""))
 
     tabs = re.findall(r'<button class="tab[^"]*" data-tab="([a-z]+)"', html)
     results.append(("탭 4개 순서", tabs == ["ai", "image", "text", "history"], " → ".join(tabs)))
@@ -879,13 +990,16 @@ def file_checks(results):
     results.append(("AI → 직접 쓰기 영단어 연결", 'id="ai-words-to-text"' in html and 'setTextMode("words")' in html, ""))
     results.append(("단어장 모듈(words.js)", "C15Words" in words_js and './words.js?v=' in html and './words.js?v=' in sw, ""))
     results.append(("Gemini 20자 힌트 규칙", "20자 이내" in gemini_js, ""))
+    results.append(("수식 모듈(math.js)", "C15Math" in math_js and './math.js?v=' in html and './math.js?v=' in sw, ""))
+    results.append(("본문 수식 렌더 연결", "richLines(body, maxW, fsize, 600)" in html and "drawRichLine(ln, pad, y, fsize, bodyFont)" in html, ""))
+    results.append(("힌트 수식 렌더 연결", html.count("richLines(hint, maxW, hintFsize, 500)") == 2 and "function richHeight" in html, ""))
     results.append(("Gemini 단어장 프롬프트", "WORDS_PROMPT" in gemini_js and "parseWordsResult" in gemini_js, ""))
 
 
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     raw = ctx.eval(JS_TESTS)
