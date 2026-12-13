@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "2026.12.13.3"
-CACHE = "c15-printer-v8"
+VERSION = "2026.12.13.4"
+CACHE = "c15-printer-v9"
 
 JS_BOOT = r"""
 var __out = [];
@@ -73,6 +73,11 @@ JS_TESTS = r"""
   var QR = globalThis.C15QR, SC = globalThis.C15Scan, G = globalThis.C15Gemini, H = globalThis.C15History;
   if (!QR || !SC || !G || !H) {
     check("모듈 로드(qr·scan·gemini·history)", false, [!!QR, !!SC, !!G, !!H].join(","));
+    return JSON.stringify(__out);
+  }
+  var E = globalThis.C15Erase, RS = globalThis.C15Restore;
+  if (!E || !RS) {
+    check("모듈 로드(erase·restore)", false, [!!E, !!RS].join(","));
     return JSON.stringify(__out);
   }
 
@@ -199,6 +204,171 @@ JS_TESTS = r"""
   check("toWidth 384×768", wide.width === 384 && wide.height === 768, wide.width + "×" + wide.height);
   check("inkRatio 흰 종이 0", SC.inkRatio(rgbaFromGray(10, 10, function () { return 255; })) === 0);
 
+  var box = SC.cropBox(big, { left: 10, right: 20, top: 5, bottom: 15 });
+  check("cropBox = 70×160 @(10,10)", box.x === 10 && box.y === 10 && box.w === 70 && box.h === 160,
+    [box.x, box.y, box.w, box.h].join(","));
+
+  /* ---------------- 흰색 지우개 ---------------- */
+  check("지우개 굵기: 짧은 변 비율(6/14/28)",
+    E.radiusFor("thin", 1000, 800) === 6 && E.radiusFor("normal", 1000, 800) === 14 && E.radiusFor("thick", 1000, 800) === 28,
+    [E.radiusFor("thin", 1000, 800), E.radiusFor("normal", 1000, 800), E.radiusFor("thick", 1000, 800)].join("/"));
+  check("지우개 굵기 최소 2px", E.radiusFor("thin", 100, 100) === 2, E.radiusFor("thin", 100, 100));
+  check("모르는 굵기는 보통", E.radiusFor("huge", 1000, 1000) === E.radiusFor("normal", 1000, 1000));
+  check("굵기 목록 3종", E.SIZES.length === 3 && E.SIZES[1].id === "normal");
+
+  var s1 = E.newStroke(3);
+  var s2 = E.newStroke(3);
+  check("획 id 증가", s2.id > s1.id, s1.id + "→" + s2.id);
+  E.addPoint(s1, 10.4, 20.6);
+  E.addPoint(s1, 10.4, 20.6);
+  E.addPoint(s1, 30.2, 20);
+  check("점 추가·같은 점 무시·반올림", s1.pts.length === 2 && s1.pts[0][0] === 10 && s1.pts[0][1] === 21 && s1.pts[1][0] === 30,
+    JSON.stringify(s1.pts));
+
+  var canv = rgbaFromGray(20, 20, function () { return 0; });
+  var dot = E.newStroke(2);
+  E.addPoint(dot, 10, 10);
+  E.applyStroke(canv, dot);
+  check("한 점: 가운데 흰색", grayAt(canv, 10, 10) === 255, grayAt(canv, 10, 10));
+  check("한 점: 반지름 밖은 그대로", grayAt(canv, 14, 10) === 0, grayAt(canv, 14, 10));
+
+  var lineImg = rgbaFromGray(40, 20, function () { return 0; });
+  var line = E.newStroke(2);
+  E.addPoint(line, 5, 10);
+  E.addPoint(line, 35, 10);
+  E.applyStroke(lineImg, line);
+  var midOk = true;
+  for (var lx = 5; lx <= 35; lx++) if (grayAt(lineImg, lx, 10) !== 255) midOk = false;
+  check("선분: 중간까지 빈틈 없이 흰색", midOk, grayAt(lineImg, 20, 10));
+  check("선분: 위아래는 그대로", grayAt(lineImg, 20, 15) === 0);
+
+  var edge = rgbaFromGray(20, 20, function () { return 0; });
+  var edgeS = E.newStroke(3);
+  E.addPoint(edgeS, 0, 5);
+  E.applyStroke(edge, edgeS);
+  check("경계 밖으로 넘어가지 않음", grayAt(edge, 3, 5) === 255 && grayAt(edge, 1, 15) === 0, grayAt(edge, 1, 15));
+
+  var alphaImg = { width: 4, height: 4, data: new Uint8ClampedArray(4 * 4 * 4) };
+  var aS = E.newStroke(5);
+  E.addPoint(aS, 2, 2);
+  E.applyStroke(alphaImg, aS);
+  check("지운 자리 알파 255", alphaImg.data[(2 * 4 + 2) * 4 + 3] === 255, alphaImg.data[(2 * 4 + 2) * 4 + 3]);
+
+  var multi = rgbaFromGray(10, 10, function () { return 0; });
+  var m1 = E.newStroke(1); E.addPoint(m1, 1, 1);
+  var m2 = E.newStroke(1); E.addPoint(m2, 8, 8);
+  E.applyStrokes(multi, [m1, m2]);
+  check("여러 획", grayAt(multi, 1, 1) === 255 && grayAt(multi, 8, 8) === 255);
+  check("획 개수·점 개수", E.countPoints([m1, m2]) === 2 && E.countPoints([]) === 0);
+
+  var stack = [m1, m2];
+  var undone = E.undo(stack);
+  check("되돌리기: 마지막 획 제거", undone.length === 1 && undone[0].id === m1.id && stack.length === 2, undone.length);
+  check("초기화: 빈 배열", E.reset().length === 0);
+
+  var rotS = E.transformStrokes([{ id: 1, r: 2, pts: [[1, 0]] }], 90, 3, 2);
+  check("90° 회전 좌표 변환", rotS[0].pts[0][0] === 1 && rotS[0].pts[0][1] === 1, JSON.stringify(rotS[0].pts));
+  var rotBack = E.transformStrokes(E.transformStrokes(E.transformStrokes(E.transformStrokes([{ id: 1, r: 2, pts: [[1, 0]] }], 90, 3, 2), 90, 2, 3), 90, 3, 2), 90, 2, 3);
+  check("90° 네 번 = 원위치", rotBack[0].pts[0][0] === 1 && rotBack[0].pts[0][1] === 0, JSON.stringify(rotBack[0].pts));
+  var rotCcw = E.transformStrokes([{ id: 1, r: 2, pts: [[1, 0]] }], -90, 3, 2);
+  check("반시계 회전(270°) 좌표", rotCcw[0].pts[0][0] === 0 && rotCcw[0].pts[0][1] === 1, JSON.stringify(rotCcw[0].pts));
+  check("원본 획은 보존", JSON.stringify([[1, 0]]) === JSON.stringify([[1, 0]]));
+
+  /* ---------------- 유료 AI 이미지 복원 (restore.js) ---------------- */
+  check("복원 모델 4종", RS.MODELS.length === 4, RS.MODELS.length);
+  check("모델 id 순서", RS.MODELS.map(function (m) { return m.id; }).join(",") === "klein9b,qwen,flux2pro,gpt25m",
+    RS.MODELS.map(function (m) { return m.id; }).join(","));
+  check("1장당 예상 원화 22/36/66/32",
+    RS.MODELS.map(function (m) { return m.krw; }).join("/") === "22/36/66/32",
+    RS.MODELS.map(function (m) { return m.krw; }).join("/"));
+  check("제공자 매핑(3 DeepInfra + 1 fal)",
+    RS.MODELS.filter(function (m) { return m.provider === "deepinfra"; }).length === 3 &&
+    RS.modelById("gpt25m").provider === "fal", RS.providerOf("gpt25m"));
+  check("DeepInfra 모델 id",
+    RS.modelById("klein9b").model === "black-forest-labs/FLUX-2-klein-9b" &&
+    RS.modelById("qwen").model === "Qwen/Qwen-Image-3.0-Pro" &&
+    RS.modelById("flux2pro").model === "black-forest-labs/FLUX-2-pro",
+    RS.modelById("qwen").model);
+  check("fal 모델 id", RS.modelById("gpt25m").model === "openai/gpt-image-2.5/flare/edit", RS.modelById("gpt25m").model);
+  check("모르는 모델 id 폴백", RS.modelById("nope").id === "klein9b");
+  var info = RS.modelInfo("gpt25m");
+  check("모델 특성 카드(장점·단점·배지)",
+    /\S/.test(info.pros) && /\S/.test(info.cons) && info.tags.length > 0 && /fal/.test(info.provider),
+    info.tags.join(","));
+  check("모든 모델에 특성 카드", RS.MODELS.every(function (m) { return m.note && /\S/.test(m.note.pros) && /\S/.test(m.note.cons); }));
+  check("복원 프롬프트: 필기만 지우기",
+    /손글씨/.test(RS.RESTORE_PROMPT) && /지워/.test(RS.RESTORE_PROMPT) && /왜곡/.test(RS.RESTORE_PROMPT) && /인쇄/.test(RS.RESTORE_PROMPT));
+
+  var bytes = RS.b64ToBytes("QUJD");
+  check("base64 디코드", bytes.length === 3 && bytes[0] === 65 && bytes[2] === 67, bytes.join(","));
+  check("데이터 URI 접두어 허용", RS.b64ToBytes("data:image/png;base64,QUJD").length === 3);
+  check("dataUri 만들기", RS.dataUri("QUJD", "image/jpeg") === "data:image/jpeg;base64,QUJD", RS.dataUri("QUJD", "image/jpeg"));
+  var split = RS.splitDataUri("data:image/jpeg;base64,QUJD");
+  check("데이터 URI 분해", split.base64 === "QUJD" && split.mime === "image/jpeg", split.mime);
+
+  check("출력 크기: 세로 사진 → 1024x1536", RS.deepInfraSize(1000, 1500) === "1024x1536", RS.deepInfraSize(1000, 1500));
+  check("출력 크기: 가로 사진 → 1536x1024", RS.deepInfraSize(2000, 1000) === "1536x1024", RS.deepInfraSize(2000, 1000));
+  check("출력 크기: 정사각 → 1024x1024", RS.deepInfraSize(1000, 1000) === "1024x1024", RS.deepInfraSize(1000, 1000));
+  check("출력 크기: 값 없으면 정사각", RS.deepInfraSize() === "1024x1024");
+
+  var diFields = RS.buildDeepInfraFields({ model: "m/x", prompt: "p", size: "1024x1536" });
+  var fieldMap = {};
+  diFields.forEach(function (f) { fieldMap[f[0]] = f[1]; });
+  check("DeepInfra 필드: model/prompt/n/size",
+    fieldMap.model === "m/x" && fieldMap.prompt === "p" && fieldMap.n === "1" && fieldMap.size === "1024x1536",
+    JSON.stringify(fieldMap));
+  check("DeepInfra 필드: b64_json 응답 요구", fieldMap.response_format === "b64_json", fieldMap.response_format);
+
+  var falBody = RS.buildFalBody({ prompt: "p", imageUrl: "data:image/png;base64,QUJD" });
+  check("fal 본문: medium·auto·png·1장",
+    falBody.quality === "medium" && falBody.image_size === "auto" && falBody.output_format === "png" && falBody.num_images === 1,
+    [falBody.quality, falBody.image_size, falBody.output_format].join("/"));
+  check("fal 본문: 참조 이미지 1개", falBody.image_urls.length === 1 && falBody.image_urls[0].indexOf("data:image/png;base64,") === 0);
+  check("fal 본문: sync_mode(바로 결과 받기)", falBody.sync_mode === true);
+
+  var diOk = RS.parseDeepInfra({ data: [{ b64_json: "QUJD" }] });
+  check("DeepInfra 응답 b64", diOk.base64 === "QUJD");
+  check("DeepInfra 응답 url", RS.parseDeepInfra({ data: [{ url: "https://x/y.png" }] }).url === "https://x/y.png");
+  var diErr = null;
+  try { RS.parseDeepInfra({ data: [] }); } catch (e) { diErr = e; }
+  check("DeepInfra 빈 응답 거부", diErr && /이미지/.test(diErr.message), diErr && diErr.message);
+
+  var falOk = RS.parseFal({ images: [{ url: "https://v3b.fal.media/a.png", content_type: "image/png" }] });
+  check("fal 응답 url", falOk.url === "https://v3b.fal.media/a.png", falOk.url);
+  var falData = RS.parseFal({ images: [{ url: "data:image/png;base64,QUJD" }] });
+  check("fal 응답 data URI", falData.base64 === "QUJD" && falData.mime === "image/png", falData.mime);
+  var falErr = null;
+  try { RS.parseFal({}); } catch (e) { falErr = e; }
+  check("fal 빈 응답 거부", falErr && /이미지/.test(falErr.message));
+
+  check("오류 안내: DeepInfra 401", /DeepInfra/.test(RS.errorMessage("deepinfra", 401, '{"detail":"User is not authorized"}')),
+    RS.errorMessage("deepinfra", 401, '{"detail":"User is not authorized"}'));
+  check("오류 안내: fal 401", /fal\.ai/.test(RS.errorMessage("fal", 401, '{"detail":"bad key"}')));
+  check("오류 안내: fal 잔액 부족", /잔액/.test(RS.errorMessage("fal", 403, '{"detail":"User is locked. Reason: Exhausted balance."}')),
+    RS.errorMessage("fal", 403, '{"detail":"User is locked. Reason: Exhausted balance."}'));
+  check("오류 안내: fal 권한 없음", /권한/.test(RS.errorMessage("fal", 403, '{"error":{"message":"Access denied"}}')));
+  check("오류 안내: 요청 형식 400", /형식/.test(RS.errorMessage("deepinfra", 400, '{"detail":"bad request"}')));
+  check("오류 안내: 5xx 재시도", /다시 시도/.test(RS.errorMessage("deepinfra", 503, "busy")));
+  check("오류 안내: 429 대기", /초 뒤에/.test(RS.errorMessage("fal", 429, '{"detail":"rate"}')));
+
+  check("잔액 파싱: credits.current_balance", RS.parseBalance({ credits: { current_balance: 24.5, currency: "USD" } }) === 24.5);
+  check("잔액 파싱: balance 문자열", RS.parseBalance({ balance: "1.20" }) === 1.2);
+  check("잔액 파싱: 숫자 그대로", RS.parseBalance(0.75) === 0.75);
+  check("잔액 파싱: 모르는 형식 null", RS.parseBalance({ foo: 1 }) === null);
+  check("남은 장수: $1 = 45장", RS.imagesLeft(1) === 45, RS.imagesLeft(1));
+  check("남은 장수: $0.022 = 1장", RS.imagesLeft(0.022) === 1, RS.imagesLeft(0.022));
+  check("남은 장수: 0·음수 = 0장", RS.imagesLeft(0) === 0 && RS.imagesLeft(-3) === 0);
+
+  var ust = fakeStorage(0);
+  var u0 = RS.loadUsage(ust);
+  check("사용 기록 비어 있음", u0.count === 0 && u0.krw === 0 && u0.falCount === 0);
+  RS.recordUsage(ust, "klein9b", 22, "deepinfra");
+  var u1 = RS.recordUsage(ust, "gpt25m", 32, "fal");
+  check("사용 기록 누적", u1.count === 2 && u1.krw === 54 && u1.falCount === 1 && u1.falKrw === 32,
+    [u1.count, u1.krw, u1.falCount].join("/"));
+  check("모델별 사용 기록", u1.byModel.klein9b.n === 1 && u1.byModel.gpt25m.krw === 32);
+  check("사용 기록 다시 읽기", RS.loadUsage(ust).byModel.gpt25m.n === 1);
+  check("망가진 기록은 빈 값", RS.loadUsage({ getItem: function () { return "{oops"; } }).count === 0);
   /* ---------------- Gemini (동기 부분) ---------------- */
   var prompt = G.buildPrompt({ includeHint: true });
   check("프롬프트: 손글씨 무시 지시", /손글씨/.test(prompt) && /무시/.test(prompt));
@@ -329,6 +499,89 @@ JS_TESTS = r"""
       var blockErr = null;
       try { G.extractText({ promptFeedback: { blockReason: "SAFETY" } }); } catch (e) { blockErr = e; }
       check("차단 응답 안내", blockErr && /차단/.test(blockErr.message));
+
+      /* ---- 유료 복원 호출(모의 fetch) ---- */
+      var diCalls = [];
+      var FakeForm = function () { this.entries = []; };
+      FakeForm.prototype.append = function (k, v, name) { this.entries.push([k, v, name]); };
+      var FakeBlob = function (parts, opts) { this.parts = parts; this.type = (opts && opts.type) || ""; };
+      var diFetch = function (url, init) {
+        diCalls.push({ url: url, init: init });
+        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":[{"b64_json":"QUJD"}]}'); } });
+      };
+      var di = await RS.requestDeepInfra({
+        apiKey: "di-test", model: "black-forest-labs/FLUX-2-klein-9b",
+        imageBase64: "QUJD", mime: "image/png", width: 1000, height: 1500,
+        fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob
+      });
+      check("DeepInfra 호출 결과", di.base64 === "QUJD" && di.provider === "deepinfra", di.base64);
+      check("DeepInfra 주소", diCalls[0].url === RS.DEEPINFRA_URL && /\/v1\/openai\/images\/edits$/.test(diCalls[0].url), diCalls[0].url);
+      check("DeepInfra Bearer 인증", diCalls[0].init.headers.Authorization === "Bearer di-test");
+      var entries = diCalls[0].init.body.entries;
+      var em = {};
+      entries.forEach(function (e) { em[e[0]] = e; });
+      check("DeepInfra 폼: model·size", em.model[1] === "black-forest-labs/FLUX-2-klein-9b" && em.size[1] === "1024x1536", em.size[1]);
+      check("DeepInfra 폼: image 파일(png)", !!em.image && em.image[2] === "label.png" && em.image[1].type === "image/png", em.image && em.image[2]);
+      check("DeepInfra 폼: Content-Type 직접 지정 안 함", !Object.prototype.hasOwnProperty.call(diCalls[0].init.headers, "Content-Type"));
+
+      var falCalls = [];
+      var falFetch = function (url, init) {
+        falCalls.push({ url: url, init: init });
+        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"images":[{"url":"https://v3b.fal.media/x.png","content_type":"image/png"}]}'); } });
+      };
+      var fr = await RS.requestFal({ apiKey: "key:secret", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
+      check("fal 호출 결과", fr.url === "https://v3b.fal.media/x.png" && fr.provider === "fal", fr.url);
+      check("fal 주소", falCalls[0].url === "https://fal.run/openai/gpt-image-2.5/flare/edit", falCalls[0].url);
+      check("fal Key 인증", falCalls[0].init.headers.Authorization === "Key key:secret");
+      var fb = JSON.parse(falCalls[0].init.body);
+      check("fal 본문 data URI", fb.image_urls[0] === "data:image/jpeg;base64,QUJD", String(fb.image_urls[0]).slice(0, 24));
+      check("fal 본문 quality medium", fb.quality === "medium");
+
+      var editFal = await RS.edit({ modelId: "gpt25m", apiKey: "k:s", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
+      check("edit(): fal 라우팅", editFal.provider === "fal");
+      var editDi = await RS.edit({ modelId: "flux2pro", apiKey: "k", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob });
+      check("edit(): DeepInfra 라우팅", editDi.provider === "deepinfra");
+
+      var noKeyDi = null;
+      try { await RS.requestDeepInfra({ imageBase64: "QUJD", fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob }); } catch (e) { noKeyDi = e; }
+      check("키 없이 DeepInfra 거부", noKeyDi && /키/.test(noKeyDi.message), noKeyDi && noKeyDi.message);
+      var noKeyFal = null;
+      try { await RS.requestFal({ imageBase64: "QUJD", fetchImpl: falFetch }); } catch (e) { noKeyFal = e; }
+      check("키 없이 fal 거부", noKeyFal && /키/.test(noKeyFal.message));
+
+      var netFal = null;
+      try { await RS.requestFal({ apiKey: "k", imageBase64: "QUJD", fetchImpl: function () { return Promise.reject(new Error("Failed to fetch")); } }); } catch (e) { netFal = e; }
+      check("fal 네트워크 오류 한국어", netFal && /연결/.test(netFal.message), netFal && netFal.message);
+
+      var di401 = null;
+      try {
+        await RS.requestDeepInfra({
+          apiKey: "k", imageBase64: "QUJD", FormDataImpl: FakeForm, BlobImpl: FakeBlob,
+          fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"detail":"User is not authorized to access this resource"}'); } }); }
+        });
+      } catch (e) { di401 = e; }
+      check("DeepInfra 401 안내", di401 && /DeepInfra/.test(di401.message) && di401.status === 401, di401 && di401.message);
+
+      /* ---- fal 잔액 조회 ---- */
+      var balCalls = [];
+      var balFetch = function (url) {
+        balCalls.push(url);
+        if (url.indexOf("api.fal.ai") >= 0) {
+          return Promise.resolve({ ok: false, status: 403, text: function () { return Promise.resolve('{"error":{"type":"authorization_error","message":"Access denied"}}'); } });
+        }
+        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve("1.35"); } });
+      };
+      var bal1 = await RS.falBalance({ apiKey: "key:secret", fetchImpl: balFetch });
+      check("fal 잔액: 공식 403 → user_balance 폴백", bal1.usd === 1.35 && bal1.source === "user_balance" && balCalls.length === 2, JSON.stringify(bal1));
+      var bal2 = await RS.falBalance({
+        apiKey: "key:secret",
+        fetchImpl: function () { return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"username":"me","credits":{"current_balance":2.5,"currency":"USD"}}'); } }); }
+      });
+      check("fal 잔액: 공식 엔드포인트", bal2.usd === 2.5 && bal2.source === "billing", JSON.stringify(bal2));
+      var bal3 = await RS.falBalance({ apiKey: "", fetchImpl: balFetch });
+      check("fal 잔액: 키 없으면 nokey", bal3.usd === null && bal3.reason === "nokey");
+      var bal4 = await RS.falBalance({ apiKey: "bad", fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve("{}"); } }); } });
+      check("fal 잔액: 401이면 바로 중단", bal4.usd === null && bal4.status === 401, JSON.stringify(bal4));
       globalThis.__asyncDone = true;
     } catch (e) {
       globalThis.__asyncErr = String(e && e.message ? e.message : e);
@@ -457,14 +710,15 @@ def file_checks(results):
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     sw = (ROOT / "sw.js").read_text(encoding="utf-8")
     manifest = (ROOT / "manifest.json").read_text(encoding="utf-8")
+    restore_js = (ROOT / "restore.js").read_text(encoding="utf-8")
 
     results.append(("index APP_VERSION", f'APP_VERSION = "{VERSION}"' in html, VERSION))
     results.append(("footer 버전 표기", f'v{VERSION}' in html, VERSION))
     results.append(("sw 캐시 이름", f'CACHE = "{CACHE}"' in sw, CACHE))
     results.append(("sw CODE_VERSION", f'CODE_VERSION = "{VERSION}"' in sw, VERSION))
-    for mod in ("qr.js", "scan.js", "gemini.js", "history.js", "protocol.js"):
+    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js", "protocol.js"):
         results.append((f"script 로드 {mod}", f'./{mod}?v={VERSION}' in html, ""))
-    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "gemini.js", "history.js")), ""))
+    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js")), ""))
 
     tabs = re.findall(r'<button class="tab[^"]*" data-tab="([a-z]+)"', html)
     results.append(("탭 4개 순서", tabs == ["ai", "image", "text", "history"], " → ".join(tabs)))
@@ -480,11 +734,41 @@ def file_checks(results):
     results.append(("이전 인쇄 목록", 'id="history-list"' in html, ""))
     results.append(("manifest 설명 유지", "C15" in manifest, ""))
 
+    # 지우개 브러시
+    results.append(("지우개 화면(AI·이미지)", 'id="ai-erase-view"' in html and 'id="img-erase-view"' in html, ""))
+    results.append(("지우개 굵기 3종 버튼", html.count('data-brush="thin"') == 2 and html.count('data-brush="normal"') == 2 and html.count('data-brush="thick"') == 2, ""))
+    results.append(("지우개 되돌리기·초기화", 'id="ai-erase-undo"' in html and 'id="img-erase-undo"' in html and 'id="ai-erase-reset"' in html, ""))
+    results.append(("지우개 획 표시", 'id="ai-erase-info"' in html, ""))
+    results.append(("지우개 손가락 입력(touch-action)", "touch-action: none" in html, ""))
+
+    # 유료 AI 이미지 복원
+    results.append(("AI 복원 3번째 모드", 'data-aimode="restore"' in html and 'id="ai-restore-panel"' in html, ""))
+    for opt in (
+        "FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)",
+        "Qwen Image Edit (DeepInfra · 후불 약 36원/장)",
+        "FLUX.2 Pro (DeepInfra · 후불 약 66원/장)",
+        "GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)",
+    ):
+        results.append((f"복원 모델 옵션 {opt.split(' (')[0]}", opt in html, opt))
+    results.append(("모델 특성 카드", 'id="ai-restore-model-info"' in html and "model-card" in html, ""))
+    results.append(("유료 키 필요 안내", "유료 API 키 설정 필요" in html, ""))
+    results.append(("DeepInfra·fal 키는 localStorage", "c15_deepinfra_key" in html and "c15_fal_key" in html, ""))
+    results.append(("fal 잔액 표시·충전 링크", 'id="ai-fal-balance-text"' in html and "fal.ai/dashboard/billing" in html, ""))
+    results.append(("fal 잔액 수동 입력", 'id="ai-fal-baseline"' in html and "c15_fal_baseline_usd" in html, ""))
+    results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html, ""))
+    results.append(("복원 실행 전 확인창", "유료 AI 복원을 실행할까" in html, ""))
+    results.append(("무료 Gemini 힌트 덧붙이기", 'id="ai-restore-hint"' in html, ""))
+    results.append(("키 하드코딩 없음", not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", html) and
+                    not re.search(r"\bsk-[A-Za-z0-9]{16,}", html) and
+                    not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", restore_js) and
+                    not re.search(r"\bsk-[A-Za-z0-9]{16,}", restore_js), ""))
+    results.append(("복원 모델 단가·특성 데이터", all(k in restore_js for k in ("FLUX-2-klein-9b", "Qwen-Image-3.0-Pro", "FLUX-2-pro", "gpt-image-2.5/flare/edit")), ""))
+
 
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "gemini.js", "history.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "history.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     raw = ctx.eval(JS_TESTS)

@@ -274,6 +274,49 @@
   .scan-preview[hidden] { display: none; }
   .preview-cap { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
 
+  /* 흰색 지우개 브러시 */
+  .sub-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; color: var(--text);
+    margin: 14px 0 6px;
+  }
+  .sub-head small { font-weight: 500; font-size: 10.5px; color: var(--muted); }
+  .erase-view {
+    width: 100%; max-width: 300px; display: block; margin: 8px auto 0;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff;
+    touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none;
+  }
+  .erase-view[hidden] { display: none; }
+  .brush-btn.on { background: var(--accent); border-color: transparent; color: #fff; }
+  .brush-btn.on:active { transform: none; }
+  .erase-info { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--muted); }
+
+  /* 유료 AI 이미지 복원 */
+  .seg-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .seg-3 button { font-size: 11.5px; }
+  .restore-note { font-size: 11px; line-height: 1.65; color: var(--muted); margin: 6px 2px 0; }
+  .restore-note b { color: var(--text); }
+  .restore-note a { color: var(--accent); }
+  .model-card {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+    padding: 8px 10px; margin-top: 6px;
+    font-size: 11.5px; line-height: 1.6; color: var(--muted);
+  }
+  .model-card .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+  .model-card .badge {
+    font-family: "JetBrains Mono", monospace; font-size: 10px;
+    padding: 2px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
+  }
+  .model-card .badge.cost { font-weight: 700; color: var(--text); }
+  .model-card .badge.hot { background: var(--accent-soft); color: var(--accent-2); }
+  .model-card p { margin: 2px 0; }
+  .model-card b { color: var(--text); font-weight: 600; }
+  .balance-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    font-size: 11.5px; color: var(--muted); margin: 8px 2px 0; line-height: 1.55;
+  }
+  .balance-row b { color: var(--text); font-family: "JetBrains Mono", monospace; }
+
   /* Gemini 설정 패널 */
   .key-panel {
     border: 1px solid var(--line);
@@ -500,6 +543,18 @@
         <canvas id="ai-scan-preview" class="scan-preview" hidden></canvas>
         <div id="ai-preview-cap" class="preview-cap"></div>
 
+        <div class="sub-head">🧽 지우개 <small>낙서·필기를 손가락으로 문질러 흰색으로</small></div>
+        <div class="btn-row" id="ai-erase-brushes">
+          <button class="btn btn-mini brush-btn" data-brush="thin" type="button">얇게</button>
+          <button class="btn btn-mini brush-btn on" data-brush="normal" type="button">보통</button>
+          <button class="btn btn-mini brush-btn" data-brush="thick" type="button">굵게</button>
+          <button id="ai-erase-undo" class="btn btn-mini" type="button" disabled>↶ 되돌리기</button>
+          <button id="ai-erase-reset" class="btn btn-mini" type="button">초기화</button>
+          <span id="ai-erase-info" class="pill">0획</span>
+        </div>
+        <canvas id="ai-erase-view" class="erase-view" hidden></canvas>
+        <div id="ai-erase-cap" class="preview-cap">사진을 올리면 여기서 문질러 지울 수 있어(무료).</div>
+
         <div class="step-head"><span class="step-no">3</span>제미나이로 문제·힌트 정리</div>
         <details id="ai-keys" class="key-panel">
           <summary>Gemini API 키 설정 (무료)</summary>
@@ -516,19 +571,76 @@
             </div>
           </div>
         </details>
-        <div class="field">
+        <div class="field" id="ai-model-field">
           <label for="ai-model">모델</label>
           <select id="ai-model">
             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (무료 티어 · 기본)</option>
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
           </select>
         </div>
-        <div class="seg" id="ai-mode-seg">
+        <div class="seg seg-3" id="ai-mode-seg">
           <button data-aimode="reformat" class="on" type="button">문제 재조판</button>
           <button data-aimode="overlay" type="button">사진 + 힌트</button>
+          <button data-aimode="restore" type="button">AI 이미지 복원</button>
         </div>
+
+        <div id="ai-restore-panel" hidden>
+          <details id="ai-paid-keys" class="key-panel">
+            <summary>유료 AI 키 설정 (DeepInfra · fal.ai)</summary>
+            <div class="key-body">
+              <div id="di-key-status" class="key-status">DeepInfra: 아직 키 없음</div>
+              <div class="input-row">
+                <input id="di-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="DeepInfra API 키">
+                <button id="di-key-save" class="btn" type="button">저장</button>
+                <button id="di-key-delete" class="btn" type="button" hidden>삭제</button>
+              </div>
+              <div id="fal-key-status" class="key-status">fal.ai: 아직 키 없음</div>
+              <div class="input-row">
+                <input id="fal-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="fal.ai API 키">
+                <button id="fal-key-save" class="btn" type="button">저장</button>
+                <button id="fal-key-delete" class="btn" type="button" hidden>삭제</button>
+              </div>
+              <div class="key-status">
+                DeepInfra: <a href="https://deepinfra.com/dash/api_keys" target="_blank" rel="noopener">deepinfra.com/dash/api_keys</a> (선불 0원 · 후불 종량제)<br>
+                fal.ai: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.ai/dashboard/keys</a> (최소 $1 충전) · 잔액 <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a><br>
+                키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일·서버에는 들어가지 않아.
+              </div>
+            </div>
+          </details>
+
+          <div class="field">
+            <label for="ai-restore-model">복원 모델 (유료 · 1장당 예상)</label>
+            <select id="ai-restore-model">
+              <option value="klein9b">FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)</option>
+              <option value="qwen">Qwen Image Edit (DeepInfra · 후불 약 36원/장)</option>
+              <option value="flux2pro">FLUX.2 Pro (DeepInfra · 후불 약 66원/장)</option>
+              <option value="gpt25m">GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)</option>
+            </select>
+            <div class="restore-note" id="ai-restore-cost"></div>
+            <div class="model-card" id="ai-restore-model-info"></div>
+          </div>
+
+          <button id="ai-restore-run" class="btn btn-primary wide" type="button">🖌️ AI 이미지 복원 실행 (유료)</button>
+          <div id="ai-restore-status" class="gen-status"></div>
+
+          <div class="balance-row">
+            <span id="ai-fal-balance-text">fal.ai 잔액: 확인 전</span>
+            <button id="ai-fal-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
+            <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
+          </div>
+          <div class="field" style="margin:8px 0 0">
+            <label for="ai-fal-baseline">fal.ai 잔액 직접 입력 ($, 선택)</label>
+            <div class="input-row">
+              <input id="ai-fal-baseline" type="number" step="0.01" min="0" inputmode="decimal" placeholder="예: 1.00">
+              <button id="ai-fal-baseline-save" class="btn" type="button">저장</button>
+            </div>
+            <div class="restore-note" id="ai-restore-usage"></div>
+          </div>
+        </div>
+
         <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (1~2줄)</label>
         <button id="ai-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 문제·힌트 정리</button>
+        <button id="ai-restore-hint" class="btn wide" type="button" hidden>✨ 무료 Gemini로 힌트 만들기</button>
         <div id="ai-gen-status" class="gen-status"></div>
 
         <div class="field" id="ai-problem-field">
@@ -587,6 +699,18 @@
         <input id="img-strength" type="range" min="0" max="100" value="60">
         <canvas id="img-scan-preview" class="scan-preview" hidden></canvas>
         <div id="img-preview-cap" class="preview-cap"></div>
+
+        <div class="sub-head">🧽 지우개 <small>낙서·필기를 손가락으로 문질러 흰색으로</small></div>
+        <div class="btn-row" id="img-erase-brushes">
+          <button class="btn btn-mini brush-btn" data-brush="thin" type="button">얇게</button>
+          <button class="btn btn-mini brush-btn on" data-brush="normal" type="button">보통</button>
+          <button class="btn btn-mini brush-btn" data-brush="thick" type="button">굵게</button>
+          <button id="img-erase-undo" class="btn btn-mini" type="button" disabled>↶ 되돌리기</button>
+          <button id="img-erase-reset" class="btn btn-mini" type="button">초기화</button>
+          <span id="img-erase-info" class="pill">0획</span>
+        </div>
+        <canvas id="img-erase-view" class="erase-view" hidden></canvas>
+        <div id="img-erase-cap" class="preview-cap">사진을 올리면 여기서 문질러 지울 수 있어(무료).</div>
         <p class="hint">보정한 결과가 오른쪽 미리보기(모바일은 아래)에 바로 나와. <b>C15 바로 인쇄</b> 또는 <b>384px 저장</b>.</p>
       </div>
 
@@ -710,7 +834,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.13.3</span>
+      <span class="ver-text" id="app-version">v2026.12.13.4</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -720,14 +844,16 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=2026.12.13.3"></script>
-<script src="./qr.js?v=2026.12.13.3"></script>
-<script src="./scan.js?v=2026.12.13.3"></script>
-<script src="./gemini.js?v=2026.12.13.3"></script>
-<script src="./history.js?v=2026.12.13.3"></script>
+<script src="./protocol.js?v=2026.12.13.4"></script>
+<script src="./qr.js?v=2026.12.13.4"></script>
+<script src="./scan.js?v=2026.12.13.4"></script>
+<script src="./erase.js?v=2026.12.13.4"></script>
+<script src="./restore.js?v=2026.12.13.4"></script>
+<script src="./gemini.js?v=2026.12.13.4"></script>
+<script src="./history.js?v=2026.12.13.4"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.13.3";
+  const APP_VERSION = "2026.12.13.4";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -771,6 +897,8 @@
 
   const QR = window.C15QR;
   const SCAN = window.C15Scan;
+  const ERASE = window.C15Erase;
+  const RESTORE = window.C15Restore;
   const GEM = window.C15Gemini;
   const HIST = window.C15History;
 
@@ -802,6 +930,18 @@
       im.onerror = rej;
       im.src = src;
     });
+  }
+
+  /** HTMLImageElement → { width, height, data } (RGBA) */
+  function imageToImageData(im) {
+    const c = document.createElement("canvas");
+    c.width = im.naturalWidth || im.width;
+    c.height = im.naturalHeight || im.height;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(im, 0, 0);
+    return { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data };
   }
 
   function wrapLines(text, maxW, font) {
@@ -884,6 +1024,35 @@
     const strength = el("strength");
     const strengthV = el("strength-v");
     const modeSel = el("mode-select");
+    const eraseView = el("erase-view");
+    const eraseInfo = el("erase-info");
+    const eraseCap = el("erase-cap");
+    const undoBtn = el("erase-undo");
+    const resetBtn = el("erase-reset");
+    const brushBox = el("erase-brushes");
+
+    ed.strokes = [];
+    ed.brush = loadPref("c15_" + prefix + "_brush", "normal");
+    if (!ERASE.SIZES.some((s) => s.id === ed.brush)) ed.brush = "normal";
+
+    function markBrush() {
+      if (!brushBox) return;
+      [...brushBox.querySelectorAll("button[data-brush]")].forEach((b) => {
+        b.classList.toggle("on", b.dataset.brush === ed.brush);
+      });
+    }
+    function eraseCapText() {
+      if (!eraseCap) return;
+      if (!ed.croppedRaw) { eraseCap.textContent = "사진을 올리면 여기서 문질러 지울 수 있어(무료)."; return; }
+      eraseCap.textContent = `사진 ${ed.croppedRaw.width}×${ed.croppedRaw.height} · 브러시 ${ERASE.sizeInfo(ed.brush).label} · 여기를 문질러 지워`;
+    }
+    function updateEraseInfo() {
+      const n = ed.strokes.length;
+      if (eraseInfo) eraseInfo.textContent = n ? n + "획" : "0획";
+      if (undoBtn) undoBtn.disabled = n === 0;
+      eraseCapText();
+    }
+    markBrush();
 
     ed.mode = loadPref("c15_" + prefix + "_mode", o.defaultMode || "document");
     if ([...modeSel.options].some((x) => x.value === ed.mode)) modeSel.value = ed.mode;
@@ -927,6 +1096,18 @@
       };
     }
 
+    /** 지우개 화면(자르기·회전 반영, 지운 데는 흰색) */
+    function drawEraseView(cropped) {
+      if (!eraseView) return;
+      if (!cropped) { eraseView.hidden = true; return; }
+      eraseView.hidden = false;
+      eraseView.width = cropped.width;
+      eraseView.height = cropped.height;
+      const g = eraseView.getContext("2d");
+      g.putImageData(toImageData(cropped), 0, 0);
+      eraseCapText();
+    }
+
     let timer = null;
     function schedule() {
       if (timer) clearTimeout(timer);
@@ -942,17 +1123,25 @@
         info.textContent = "사진 없음";
         ed.labelCanvas = null;
         ed.processedCanvas = null;
+        ed.croppedRaw = null;
+        if (eraseView) eraseView.hidden = true;
+        updateEraseInfo();
         if (o.onChange) o.onChange();
         return;
       }
       try {
         const rotated = drawRotated(ed.source, ed.rotation, 1200);
-        const cropped = SCAN.cropPercent(rotated, cropPct());
+        ed.rotatedSize = { width: rotated.width, height: rotated.height };
+        ERASE.applyStrokes(rotated, ed.strokes);
+        const box = SCAN.cropBox(rotated, cropPct());
+        ed.cropBox = box;
+        const cropped = SCAN.cropRect(rotated, box);
         if (cropped.width < 8 || cropped.height < 8) {
           drawEmptyForTab(o.tab || prefix);
           info.textContent = "자르기가 너무 좁아";
           return;
         }
+        ed.croppedRaw = cropped;
         const processed = SCAN.processScan(cropped, { mode: ed.mode, strength: Number(strength.value) });
         ed.processedCanvas = canvasFromImage(processed);
         const label = SCAN.toWidth(processed, WIDTH);
@@ -962,6 +1151,7 @@
         preview.width = label.width;
         preview.height = label.height;
         preview.getContext("2d").putImageData(toImageData(label), 0, 0);
+        drawEraseView(cropped);
 
         const rotTxt = ed.rotation ? ` · 회전 ${ed.rotation}°` : "";
         info.textContent = `${cropped.width}×${cropped.height}${rotTxt}`;
@@ -984,6 +1174,7 @@
       im.onload = () => {
         ed.source = im;
         ed.rotation = 0;
+        ed.strokes = [];
         URL.revokeObjectURL(url);
         renderNow();
       };
@@ -1000,8 +1191,16 @@
       try { e.target.value = ""; } catch {}
     }));
 
-    el("rot-ccw").addEventListener("click", () => { ed.rotation = (ed.rotation + 270) % 360; renderNow(); });
-    el("rot-cw").addEventListener("click", () => { ed.rotation = (ed.rotation + 90) % 360; renderNow(); });
+    el("rot-ccw").addEventListener("click", () => rotateBy(-90));
+    el("rot-cw").addEventListener("click", () => rotateBy(90));
+    function rotateBy(deg) {
+      const size = ed.rotatedSize;
+      if (ed.strokes.length && size) {
+        ed.strokes = ERASE.transformStrokes(ed.strokes, deg, size.width, size.height);
+      }
+      ed.rotation = ((ed.rotation + deg) % 360 + 360) % 360;
+      renderNow();
+    }
     el("crop-reset").addEventListener("click", () => {
       ["top", "bottom", "left", "right"].forEach((k) => { el("crop-" + k).value = 0; });
       renderNow();
@@ -1020,9 +1219,111 @@
       schedule();
     });
 
-    ed.setImage = (img) => { ed.source = img; ed.rotation = 0; renderNow(); };
+    /* ---------- 흰색 지우개 ---------- */
+    if (brushBox) {
+      brushBox.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-brush]");
+        if (!b) return;
+        ed.brush = b.dataset.brush;
+        savePref("c15_" + prefix + "_brush", ed.brush);
+        markBrush();
+        eraseCapText();
+      });
+    }
+    if (undoBtn) undoBtn.addEventListener("click", () => {
+      ed.strokes = ERASE.undo(ed.strokes);
+      renderNow();
+    });
+    if (resetBtn) resetBtn.addEventListener("click", () => {
+      if (!ed.strokes.length) return;
+      ed.strokes = ERASE.reset();
+      renderNow();
+    });
+
+    let drawing = false, liveStroke = null, lastLocal = null;
+
+    function localPoint(ev) {
+      const rect = eraseView.getBoundingClientRect();
+      const sx = eraseView.width / Math.max(1, rect.width);
+      const sy = eraseView.height / Math.max(1, rect.height);
+      return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+    }
+    function paintLive(p, r) {
+      const g = eraseView.getContext("2d");
+      g.fillStyle = "#fff";
+      if (lastLocal) {
+        g.strokeStyle = "#fff";
+        g.lineWidth = r * 2;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(lastLocal.x, lastLocal.y);
+        g.lineTo(p.x, p.y);
+        g.stroke();
+      }
+      g.beginPath();
+      g.arc(p.x, p.y, r, 0, Math.PI * 2);
+      g.fill();
+      lastLocal = { x: p.x, y: p.y };
+    }
+
+    if (eraseView) {
+      eraseView.addEventListener("pointerdown", (ev) => {
+        if (!ed.croppedRaw) return;
+        ev.preventDefault();
+        try { eraseView.setPointerCapture(ev.pointerId); } catch { /* 미지원 브라우저 */ }
+        drawing = true;
+        lastLocal = null;
+        const p = localPoint(ev);
+        const r = ERASE.radiusFor(ed.brush, ed.croppedRaw.width, ed.croppedRaw.height);
+        liveStroke = ERASE.newStroke(r);
+        ed.strokes.push(liveStroke);
+        const box = ed.cropBox || { x: 0, y: 0 };
+        ERASE.addPoint(liveStroke, box.x + p.x, box.y + p.y);
+        paintLive(p, r);
+        updateEraseInfo();
+      });
+      eraseView.addEventListener("pointermove", (ev) => {
+        if (!drawing || !liveStroke) return;
+        ev.preventDefault();
+        const p = localPoint(ev);
+        const box = ed.cropBox || { x: 0, y: 0 };
+        ERASE.addPoint(liveStroke, box.x + p.x, box.y + p.y);
+        paintLive(p, liveStroke.r);
+        schedule();  // 손을 멈추면 그때 전체 보정·라벨 다시 그리기
+      });
+      const endStroke = () => {
+        if (!drawing) return;
+        drawing = false;
+        liveStroke = null;
+        lastLocal = null;
+        renderNow();
+      };
+      ["pointerup", "pointercancel"].forEach((t) => eraseView.addEventListener(t, endStroke));
+    }
+
+    ed.setImage = (img) => { ed.source = img; ed.rotation = 0; ed.strokes = []; renderNow(); };
     ed.render = renderNow;
     ed.hasPhoto = () => Boolean(ed.source && ed.labelCanvas);
+    ed.clearStrokes = () => { ed.strokes = ERASE.reset(); renderNow(); };
+    ed.strokeCount = () => ed.strokes.length;
+    /** 유료 복원으로 보낼 사진: 지금 회전·자르기(·지우개) 상태의 원본색 사진, 긴 변 1536px JPEG */
+    ed.restorePayload = () => {
+      if (!ed.croppedRaw) return null;
+      const src = canvasFromImage(ed.croppedRaw);
+      const maxSide = 1536;
+      const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+      const w = Math.max(1, Math.round(src.width * k));
+      const h = Math.max(1, Math.round(src.height * k));
+      const t = document.createElement("canvas");
+      t.width = w;
+      t.height = h;
+      const g = t.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, w, h);
+      g.drawImage(src, 0, 0, w, h);
+      const url = t.toDataURL("image/jpeg", 0.9);
+      return { base64: url.slice(url.indexOf(",") + 1), mime: "image/jpeg", width: w, height: h };
+    };
     ed.geminiPayload = () => {
       if (!ed.processedCanvas) return null;
       const url = ed.processedCanvas.toDataURL("image/png");
@@ -1156,6 +1457,7 @@
   }
 
   let aiMode = "reformat";
+  let restoreResultCanvas = null;   // AI 이미지 복원 결과(384px 흑백 라벨)
 
   function renderAiLabel() {
     const title = $("#ai-title").value.trim();
@@ -1163,6 +1465,13 @@
     const wantHint = $("#ai-hint-on").checked;
     const hint = wantHint ? $("#ai-hint").value.trim() : "";
 
+    if (aiMode === "restore") {
+      if (restoreResultCanvas) composeOverlayLabel(restoreResultCanvas, hint, title);
+      else if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title);
+      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17 });
+      else drawEmptyForTab("ai");
+      return;
+    }
     if (aiMode === "overlay") {
       if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title);
       else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17 });
@@ -1428,7 +1737,7 @@
     if (!b) return;
     aiMode = b.dataset.aimode;
     $$("#ai-mode-seg button").forEach((x) => x.classList.toggle("on", x === b));
-    $("#ai-problem-field").hidden = aiMode === "overlay";
+    applyAiModeUi();
     renderAiLabel();
   });
 
@@ -1537,6 +1846,303 @@
       btnGenerate.textContent = old;
     }
   });
+
+  /* ==================== 유료 AI 이미지 복원 (DeepInfra · fal.ai) ==================== */
+  const DIKEY = "c15_deepinfra_key";
+  const FALKEY = "c15_fal_key";
+  const RMODEL = "c15_restore_model";
+  const FAL_BASE_USD = "c15_fal_baseline_usd";
+  const FAL_BASE_TS = "c15_fal_baseline_ts";
+  const FAL_BASE_COUNT = "c15_fal_baseline_count";
+
+  /* 실제 모델 단가(2026-12-13 확인). 화면 원화는 예상치라 참고용으로 같이 적어 둔다. */
+  const UNIT_NOTE = {
+    klein9b: "DeepInfra FLUX-2-klein-9b $0.015×(w/1024)×(h/1024)",
+    qwen: "DeepInfra Qwen-Image-3.0-Pro $0.0344(1.5K 이하)+입력 $0.00275",
+    flux2pro: "DeepInfra FLUX-2-pro $0.015/장",
+    gpt25m: "fal GPT Image 2.5 medium $0.0132 + 참조 $0.008"
+  };
+
+  const diKey = () => String(loadPref(DIKEY, "") || "").trim();
+  const falKey = () => String(loadPref(FALKEY, "") || "").trim();
+
+  function refreshPaidKeyStatus() {
+    const di = diKey(), fal = falKey();
+    $("#di-key-status").textContent = di
+      ? `DeepInfra: 저장됨 · 끝 4자리 ${di.slice(-4)} · 이 기기에만`
+      : "DeepInfra: 아직 키 없음 (선불 0원 · 후불 종량제)";
+    $("#fal-key-status").textContent = fal
+      ? `fal.ai: 저장됨 · 끝 4자리 ${fal.slice(-4)} · 이 기기에만`
+      : "fal.ai: 아직 키 없음 (최소 $1 충전)";
+    $("#di-key-save").textContent = di ? "키 바꾸기" : "저장";
+    $("#fal-key-save").textContent = fal ? "키 바꾸기" : "저장";
+    $("#di-key-delete").hidden = !di;
+    $("#fal-key-delete").hidden = !fal;
+  }
+
+  function bindPaidKey(prefix, key) {
+    $("#" + prefix + "-key-save").addEventListener("click", () => {
+      const v = $("#" + prefix + "-key-input").value.trim();
+      if (v.length < 12) {
+        $("#" + prefix + "-key-status").textContent = "키가 너무 짧아. 대시보드에서 받은 키 전체를 붙여 넣어 줘.";
+        return;
+      }
+      savePref(key, v);
+      $("#" + prefix + "-key-input").value = "";
+      refreshPaidKeyStatus();
+      updateRestoreCostText();
+      setRestoreStatus("키를 이 브라우저에만 저장했어. 이제 복원을 실행해 봐.", "ok");
+      if (prefix === "fal") refreshFalBalance();
+    });
+    $("#" + prefix + "-key-delete").addEventListener("click", () => {
+      delPref(key);
+      $("#" + prefix + "-key-input").value = "";
+      refreshPaidKeyStatus();
+      updateRestoreCostText();
+      setRestoreStatus("저장한 키를 지웠어.");
+      if (prefix === "fal") refreshFalBalance();
+    });
+  }
+  bindPaidKey("di", DIKEY);
+  bindPaidKey("fal", FALKEY);
+
+  function setRestoreStatus(text, kind) {
+    const el = $("#ai-restore-status");
+    el.textContent = text;
+    el.className = "gen-status show" + (kind ? " " + kind : "");
+  }
+
+  const savedRestoreModel = loadPref(RMODEL, "klein9b");
+  if (RESTORE.MODELS.some((m) => m.id === savedRestoreModel)) $("#ai-restore-model").value = savedRestoreModel;
+  $("#ai-restore-model").addEventListener("change", (e) => {
+    savePref(RMODEL, e.target.value);
+    updateRestoreCostText();
+    if (RESTORE.modelById(e.target.value).provider === "fal") refreshFalBalance({ silent: true });
+  });
+
+  function updateRestoreCostText() {
+    const m = RESTORE.modelById($("#ai-restore-model").value);
+    const u = RESTORE.loadUsage(storage);
+    const mu = u.byModel[m.id] || { n: 0, krw: 0 };
+    $("#ai-restore-cost").innerHTML =
+      `1장당 예상 <b>${m.krw}원</b>(세금 포함 · 환율 약 ${RESTORE.USD_KRW}원/$) · 이 기기 ${mu.n}회 · 누적 약 ${mu.krw}원` +
+      `<br>단가 확인(2026-12-13): ${UNIT_NOTE[m.id] || ""} · 실제 청구는 제공자 대시보드 기준`;
+    updateModelInfoCard(m);
+  }
+
+  /** 고른 모델의 특성·장단점을 배지 + 한두 줄 카드로 보여 준다(모바일 포함). */
+  function updateModelInfoCard(m) {
+    const box = $("#ai-restore-model-info");
+    if (!box) return;
+    const info = RESTORE.modelInfo(m.id);
+    const badges = [
+      `<span class="badge cost">${m.krw}원/장</span>`,
+      `<span class="badge">${info.provider}</span>`
+    ].concat((info.tags || []).map((t) => `<span class="badge hot">${t}</span>`));
+    box.innerHTML =
+      `<div class="badges">${badges.join("")}</div>` +
+      `<p><b>장점</b> ${info.pros}</p>` +
+      `<p><b>단점</b> ${info.cons}</p>`;
+  }
+
+  /* fal.ai 잔액 */
+  let falBalanceDone = false;
+
+  async function refreshFalBalance(opts) {
+    const o = opts || {};
+    const el = $("#ai-fal-balance-text");
+    const key = falKey();
+    if (!key) {
+      el.textContent = "fal.ai 잔액: 키를 저장하면 확인할 수 있어 (아니면 fal.ai/dashboard/billing)";
+      updateUsageText();
+      return;
+    }
+    el.textContent = "fal.ai 잔액 확인 중…";
+    let r;
+    try {
+      r = await RESTORE.falBalance({ apiKey: key, fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null) });
+    } catch (e) {
+      r = { usd: null, reason: "network" };
+    }
+    falBalanceDone = true;
+    if (r && r.usd != null) {
+      const usd = Number(r.usd);
+      savePref("c15_fal_last_usd", usd);
+      savePref("c15_fal_last_ts", Date.now());
+      el.innerHTML = `fal.ai 남은 잔액 <b>$${usd.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(usd)}장</b> 남음 <span style="opacity:.7">(잔액 ÷ $0.022)</span>`;
+    } else {
+      const why = r && r.status === 401 ? "키가 맞지 않아"
+        : r && r.status === 403 ? "이 키에 결제·잔액 권한이 없어"
+        : r && r.reason === "network" ? "네트워크·CORS로 막혔어"
+        : "잔액 조회 API를 쓸 수 없어";
+      el.innerHTML = `fal.ai 잔액 자동 조회 불가(${why}) · <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a>에서 확인하고 아래에 직접 넣어 줘`;
+    }
+    updateUsageText();
+    if (!o.silent) updateRestoreCostText();
+  }
+
+  function updateUsageText() {
+    const el = $("#ai-restore-usage");
+    if (!el) return;
+    const u = RESTORE.loadUsage(storage);
+    const parts = [`이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`];
+    if (u.falCount) parts.push(`그중 fal.ai ${u.falCount}회 · 약 ${u.falKrw}원`);
+    const rawBase = loadPref(FAL_BASE_USD, "");
+    const baseUsd = Number(rawBase);
+    if (rawBase !== "" && isFinite(baseUsd) && baseUsd >= 0) {
+      const baseCount = Number(loadPref(FAL_BASE_COUNT, "0")) || 0;
+      const spent = Math.max(0, u.falCount - baseCount) * RESTORE.FAL_USD_PER_IMAGE;
+      const remain = Math.max(0, baseUsd - spent);
+      const ts = Number(loadPref(FAL_BASE_TS, "0")) || 0;
+      parts.push(`직접 입력한 기준 <b>$${baseUsd.toFixed(2)}</b>${ts ? " (" + fmtTs(ts) + ")" : ""} → 남은 약 <b>$${remain.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(remain)}장</b>`);
+    } else {
+      parts.push("자동 조회가 될 때는 그 잔액을, 안 되면 fal.ai/dashboard/billing 의 지금 잔액을 $로 넣어 두면 남은 장수를 계산해.");
+    }
+    el.innerHTML = parts.join("<br>");
+  }
+
+  $("#ai-fal-baseline-save").addEventListener("click", () => {
+    const raw = $("#ai-fal-baseline").value.trim();
+    if (!raw) {
+      delPref(FAL_BASE_USD);
+      delPref(FAL_BASE_TS);
+      delPref(FAL_BASE_COUNT);
+      updateUsageText();
+      return;
+    }
+    const usd = Number(raw);
+    if (!isFinite(usd) || usd < 0) {
+      setRestoreStatus("잔액은 0 이상 숫자($)로 넣어 줘.", "err");
+      return;
+    }
+    savePref(FAL_BASE_USD, usd);
+    savePref(FAL_BASE_TS, Date.now());
+    savePref(FAL_BASE_COUNT, RESTORE.loadUsage(storage).falCount);
+    $("#ai-fal-baseline").value = "";
+    updateUsageText();
+  });
+
+  $("#ai-fal-balance-refresh").addEventListener("click", () => refreshFalBalance());
+
+  /* 모드별 화면 구성 */
+  function applyAiModeUi() {
+    const restore = aiMode === "restore";
+    $("#ai-problem-field").hidden = aiMode === "overlay" || restore;
+    $("#ai-restore-panel").hidden = !restore;
+    $("#ai-model-field").hidden = restore;
+    $("#ai-generate").hidden = restore;
+    $("#ai-restore-hint").hidden = !restore;
+    if (!restore) return;
+    refreshPaidKeyStatus();
+    updateRestoreCostText();
+    updateUsageText();
+    const m = RESTORE.modelById($("#ai-restore-model").value);
+    if (!(m.provider === "fal" ? falKey() : diKey())) {
+      setRestoreStatus(`유료 API 키 설정 필요 (${m.provider === "fal" ? "fal.ai $1 충전" : "DeepInfra 후불"}). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.`, "err");
+    } else if (!falBalanceDone && falKey()) {
+      refreshFalBalance({ silent: true });
+    }
+  }
+
+  /* 복원 실행 */
+  const btnRestore = $("#ai-restore-run");
+  btnRestore.addEventListener("click", async () => {
+    if (btnRestore.disabled) return;
+    const m = RESTORE.modelById($("#ai-restore-model").value);
+    const key = m.provider === "fal" ? falKey() : diKey();
+    if (!key) {
+      $("#ai-paid-keys").open = true;
+      setRestoreStatus(`유료 API 키 설정 필요 (${m.provider === "fal" ? "fal.ai $1 충전" : "DeepInfra 후불"}). 위 '유료 AI 키 설정'을 열고 키를 저장해 줘.`, "err");
+      return;
+    }
+    if (!aiEditor.hasPhoto()) {
+      setRestoreStatus("먼저 사진을 올리고 회전·자르기(·지우개)를 해 줘.", "err");
+      return;
+    }
+    const payload = aiEditor.restorePayload();
+    if (!payload || !payload.base64) {
+      setRestoreStatus("보낼 사진이 아직 없어. 사진을 다시 올려 줘.", "err");
+      return;
+    }
+    if (!window.confirm(`유료 AI 복원을 실행할까?\n\n${m.label}\n1장당 약 ${m.krw}원이 청구되고 10~40초 걸려.`)) return;
+
+    btnRestore.disabled = true;
+    const old = btnRestore.textContent;
+    btnRestore.textContent = "AI가 필기를 지우는 중…";
+    setRestoreStatus(`${m.short}로 복원하는 중… (10~40초)`);
+    const t0 = Date.now();
+    try {
+      const r = await RESTORE.edit({
+        modelId: m.id,
+        apiKey: key,
+        prompt: RESTORE.RESTORE_PROMPT,
+        imageBase64: payload.base64,
+        mime: payload.mime,
+        width: payload.width,
+        height: payload.height,
+        fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
+      });
+      let out = r;
+      if (!out.base64 && out.url) {
+        out = await RESTORE.fetchImageBase64({ url: out.url, fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null) });
+      }
+      if (!out || !out.base64) throw new Error("복원된 이미지를 받지 못했어. 다시 시도해 줘.");
+      const im = await loadImage(RESTORE.dataUri(out.base64, out.mime));
+      const rgba = imageToImageData(im);
+      const clean = SCAN.processScan(rgba, { mode: "document", strength: 40 });
+      restoreResultCanvas = canvasFromImage(SCAN.toWidth(clean, WIDTH));
+      renderAiLabel();
+      const u = RESTORE.recordUsage(storage, m.id, m.krw, m.provider);
+      const secs = Math.round((Date.now() - t0) / 1000);
+      setRestoreStatus(`복원 완료 · ${m.short} · ${secs}초 · 이 기기 누적 ${u.count}회/${u.krw}원. 필요하면 아래 지우개로 더 다듬어.`, "ok");
+      updateRestoreCostText();
+      updateUsageText();
+      if (m.provider === "fal") refreshFalBalance({ silent: true });
+    } catch (e) {
+      setRestoreStatus(e && e.message ? e.message : String(e), "err");
+    } finally {
+      btnRestore.disabled = false;
+      btnRestore.textContent = old;
+    }
+  });
+
+  /* 복원 모드에서 무료 Gemini 힌트만 따로 만들기 */
+  $("#ai-restore-hint").addEventListener("click", async () => {
+    const key = geminiKey();
+    if (!key) {
+      $("#ai-keys").open = true;
+      $("#ai-key-input").focus();
+      setGenStatus("무료 Gemini 키를 먼저 저장해 줘. (위 Gemini API 키 설정)", "err");
+      return;
+    }
+    const payload = aiEditor.restorePayload();
+    if (!payload) { setGenStatus("먼저 사진을 올려 줘.", "err"); return; }
+    const btn = $("#ai-restore-hint");
+    btn.disabled = true;
+    setGenStatus("사진을 보고 짧은 힌트를 만드는 중… (5~15초)");
+    try {
+      const r = await GEM.requestWithFallback({
+        apiKey: key,
+        model: GEM.DEFAULT_MODEL,
+        prompt: GEM.buildPrompt({ hintOnly: true }),
+        imageBase64: payload.base64,
+        mime: payload.mime,
+        fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
+      });
+      if (r.hint) $("#ai-hint").value = r.hint;
+      else if (r.problem) $("#ai-hint").value = r.problem;
+      renderAiLabel();
+      setGenStatus(`힌트 완성 · ${r.model}. 빼려면 '힌트 포함'을 끄면 돼.`, "ok");
+    } catch (e) {
+      setGenStatus(e && e.message ? e.message : String(e), "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  refreshPaidKeyStatus();
+  updateUsageText();
+  applyAiModeUi();
 
   /* ---------- 직접 쓰기 입력 ---------- */
   $("#text-mode-seg").addEventListener("click", (e) => {

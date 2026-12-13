@@ -82,17 +82,23 @@
     return isFinite(n) ? Math.max(0, Math.min(80, n)) : 0;
   }
 
-  /** 상하좌우 % 로 잘라 낸다. 위+아래가 160% 를 넘으면 비율을 줄여 최소 1px 은 남긴다. */
-  function cropPercent(img, pct) {
+  /** 상하좌우 % → 잘라 낼 사각형 { x, y, w, h } (지우개 좌표 변환에도 쓴다) */
+  function cropBox(img, pct) {
     const p = pct || {};
     let top = pctNum(p.top), bottom = pctNum(p.bottom), left = pctNum(p.left), right = pctNum(p.right);
     if (top + bottom > 160) { const k = 160 / (top + bottom); top *= k; bottom *= k; }
     if (left + right > 160) { const k = 160 / (left + right); left *= k; right *= k; }
-    const x = Math.round(img.width * left / 100);
-    const y = Math.round(img.height * top / 100);
-    const w = Math.max(1, Math.floor(img.width * (100 - left - right) / 100));
-    const h = Math.max(1, Math.floor(img.height * (100 - top - bottom) / 100));
-    return cropRect(img, { x, y, w, h });
+    return {
+      x: Math.round(img.width * left / 100),
+      y: Math.round(img.height * top / 100),
+      w: Math.max(1, Math.floor(img.width * (100 - left - right) / 100)),
+      h: Math.max(1, Math.floor(img.height * (100 - top - bottom) / 100))
+    };
+  }
+
+  /** 상하좌우 % 로 잘라 낸다. 위+아래가 160% 를 넘으면 비율을 줄여 최소 1px 은 남긴다. */
+  function cropPercent(img, pct) {
+    return cropRect(img, cropBox(img, pct));
   }
 
   /* ---------- 크기 조절 ---------- */
@@ -359,7 +365,7 @@
 
   root.C15Scan = {
     makeImage, cloneImage, grayOf, toRGBA,
-    rotate90, cropRect, cropPercent, resize,
+    rotate90, cropRect, cropBox, cropPercent, resize,
     contrastStretch, otsu, adaptiveBinary, globalBinary,
     floydSteinberg, despeckle, processScan, toWidth, inkRatio,
     MODES

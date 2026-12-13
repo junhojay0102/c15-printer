@@ -24,9 +24,30 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **AI로 만들기** (기본 첫 화면): 문제집 사진을 찍어 90° 회전·자르기·스캔 보정한 뒤,
   Gemini Flash(`gemini-2.5-flash-lite` 기본)로 인쇄된 문제 본문만 추리고 1~2줄 힌트를 만들어 384px 라벨로 인쇄
   - 보정 프리셋: 문서 스캔(그림자 제거) / 원본·부드러운 디더링 / 필기 약하게 지우기(강한 대비)
+  - **흰색 지우개(무료)**: 보정 영역 사진 위를 손가락·마우스로 문질러 낙서·필기를 흰색으로 덮어 지운다.
+    굵기 얇게/보통/굵게, 되돌리기(Undo), 초기화. 획은 사진(회전 좌표)에 붙어 있어 회전·자르기·프리셋을 바꿔도 위치가 맞는다.
   - Gemini API 키는 앱 안 접이식 설정에서 입력하고 **브라우저 localStorage 에만** 저장(파일·저장소에 없음)
-  - 출력 전에 추출된 문제·힌트를 직접 고칠 수 있고, `문제 재조판` / `사진 + 힌트` 두 모드
-- **이미지**: 사진·캡처를 회전·자르기·보정(문서/디더링/필기 지우기)해 384px 흑백으로 인쇄
+  - 출력 전에 추출된 문제·힌트를 직접 고칠 수 있고, `문제 재조판` / `사진 + 힌트` / `AI 이미지 복원` 세 모드
+- **AI 이미지 복원 (도형·복잡한 수식용 · 유료 선택)**: 세 번째 모드에서만 유료 모델을 쓴다.
+  현재 회전·자르기된 사진을 보내 손글씨·보조선·채점 표시만 지우고 인쇄된 문제·수식·도형은 그대로 흰 배경에 복원한 뒤
+  384px 흑백 라벨로 바꾼다. 원하면 무료 Gemini 힌트를 아래에 덧붙일 수 있다.
+
+  | 모델 | 제공자·결제 | 1장당 예상 | 장점 | 단점 |
+  | --- | --- | --- | --- | --- |
+  | FLUX.2 Klein 9B (`black-forest-labs/FLUX-2-klein-9b`) | DeepInfra · 선불 0원 후불 | 22원 | 최저가·초고속, 가벼운 얼룩 제거 | 미세 수식·작은 한글 몽개짐 주의 |
+  | Qwen Image Edit (`Qwen/Qwen-Image-3.0-Pro`) | DeepInfra · 후불 | 36원 | 원본 비율 유지, 한글·수식 무난 | 복잡한 다중 필기는 덜 정교 |
+  | FLUX.2 Pro (`black-forest-labs/FLUX-2-pro`) | DeepInfra · 후불 | 66원 | 도형·그래프 선 정밀 보존 | 단가 최고, 작은 한글 주의 |
+  | GPT Image 2.5 Medium (`openai/gpt-image-2.5/flare/edit`) | fal.ai · 선불 $1~ | 32원 | 복잡한 필기 제거 지시·한글 보존 최고 | 선불 충전, 크레딧 1년 만료 |
+
+  - 키가 없으면 실행 대신 **"유료 API 키 설정 필요"** 안내만 띄우고 호출하지 않는다. 실행 전 금액 확인창이 뜬다.
+  - 키는 DeepInfra(`c15_deepinfra_key`)·fal.ai(`c15_fal_key`) 모두 **localStorage 에만** 저장
+  - DeepInfra 는 `POST /v1/openai/images/edits`(multipart: model·prompt·image·n·size·response_format=b64_json),
+    실패 시 `/v1/images/edits` 로 한 번 더. fal.ai 는 `POST https://fal.run/openai/gpt-image-2.5/flare/edit`
+    (JSON: `image_urls` data URI · `quality:medium` · `image_size:auto` · `sync_mode:true`)
+  - **fal.ai 잔액**: `GET https://api.fal.ai/v1/account/billing?expand=credits` 로 조회하고,
+    권한이 없으면 `GET https://rest.alpha.fal.ai/billing/user_balance` 를 한 번 더 시도한다. 둘 다 안 되면
+    지어내지 않고 `fal.ai/dashboard/billing` 링크 + 이 기기 사용 횟수/누적 추정액 + 직접 잔액($) 입력으로 남은 장수를 계산한다.
+- **이미지**: 사진·캡처를 회전·자르기·보정(문서/디더링/필기 지우기)하고 같은 지우개로 지워 384px 흑백으로 인쇄
 - **직접 쓰기**: 제목·본문을 384px 폭에 자동 줄바꿈 + 이진화, 같은 탭 안에서 **QR 코드 라벨** 모드
   (주소/글자 → 오프라인 내장 QR 생성, 제목 위/아래·크기 보통/크게)
 - **이전 인쇄**: 인쇄할 때마다 미리보기·제목·시각을 `localStorage`에 최근 20건 순환 저장,
@@ -34,7 +55,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.3`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.4`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -65,7 +86,7 @@ MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 **왼쪽(`byte 0
 
 ```bash
 python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
-python3 tools/test_features.py       # QR 생성·스캔 보정·Gemini 파싱·이전 인쇄·버전/탭 구성 (quickjs)
+python3 tools/test_features.py       # QR·스캔 보정·지우개·Gemini·AI 복원·이전 인쇄·버전/탭 구성 (quickjs)
 ```
 
 `test_features.py` 는 `qrcode` 가 있으면 QR 행렬을 표준 구현과 통째로 대조하고(버전 1~40 · ECC 4종 · 마스크 8종),
@@ -120,6 +141,8 @@ MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서
 | `qr.js` | QR 코드 생성기 (바이트 모드 · 버전 1~40 · ECC L/M/Q/H · DOM 없음) |
 | `scan.js` | 사진 스캔 보정 (90° 회전 · % 자르기 · 적응형 이진화/디더링 · 384px 변환) |
 | `gemini.js` | Gemini Flash REST 호출 (프롬프트 · JSON 파싱 · 한국어 오류 · 모델 폴백) |
+| `erase.js` | 흰색 지우개 브러시 (획 좌표 · 흰색 칠하기 · Undo · 회전 좌표 변환 · DOM 없음) |
+| `restore.js` | 유료 AI 복원 (DeepInfra·fal.ai 요청/응답 · 오류 안내 · fal 잔액 조회 · 기기 사용량) |
 | `history.js` | 이전 인쇄 기록 (localStorage 최근 20건 · 용량 초과 시 오래된 것부터 폐기) |
 | `tools/decode_diag.py` | 앱에서 복사한 `C15D1.` 진단 코드를 JSON으로 푸는 스크립트 |
 | `tools/test_mxw01_raster.py` | MXW01 래스터 방향(좌우 반전) 단위 테스트 — QuickJS로 `protocol.js`를 그대로 불러 검증 |
