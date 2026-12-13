@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  const USD_KRW = 1450;      // 예상 원화 표시용 환율(2026-12 기준 어림값)
+  const USD_KRW = 1325;      // 예상 원화 표시용 환율(2026-12 기준). 화면 원화는 부가세 10% 포함 추정액
   const FAL_USD_PER_IMAGE = 0.022;  // GPT Image 2.5 medium + 1024 참조 1장 어림값
 
   const DEEPINFRA_URL = "https://api.deepinfra.com/v1/openai/images/edits";
@@ -43,8 +43,8 @@
     {
       id: "qwen", provider: "deepinfra",
       model: "Qwen/Qwen-Image-3.0-Pro",
-      label: "Qwen Image Edit (DeepInfra · 후불 약 36원/장)",
-      short: "Qwen Image Edit", krw: 36, usd: 0.037,
+      label: "Qwen Image Edit (DeepInfra · 후불 약 54원/장)",
+      short: "Qwen Image Edit", krw: 54, usd: 0.0372,
       note: {
         provider: "DeepInfra · 선불 0원 후불",
         tags: ["비율 유지"],
@@ -56,7 +56,7 @@
       id: "flux2pro", provider: "deepinfra",
       model: "black-forest-labs/FLUX-2-pro",
       label: "FLUX.2 Pro (DeepInfra · 후불 약 66원/장)",
-      short: "FLUX.2 Pro", krw: 66, usd: 0.046,
+      short: "FLUX.2 Pro", krw: 66, usd: 0.045,
       note: {
         provider: "DeepInfra · 선불 0원 후불",
         tags: ["도형·그래프"],

@@ -35,10 +35,13 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
   | 모델 | 제공자·결제 | 1장당 예상 | 장점 | 단점 |
   | --- | --- | --- | --- | --- |
   | FLUX.2 Klein 9B (`black-forest-labs/FLUX-2-klein-9b`) | DeepInfra · 선불 0원 후불 | 22원 | 최저가·초고속, 가벼운 얼룩 제거 | 미세 수식·작은 한글 몽개짐 주의 |
-  | Qwen Image Edit (`Qwen/Qwen-Image-3.0-Pro`) | DeepInfra · 후불 | 36원 | 원본 비율 유지, 한글·수식 무난 | 복잡한 다중 필기는 덜 정교 |
+  | Qwen Image Edit (`Qwen/Qwen-Image-3.0-Pro`) | DeepInfra · 후불 | 54원 | 원본 비율 유지, 한글·수식 무난 | 복잡한 다중 필기는 덜 정교 |
   | FLUX.2 Pro (`black-forest-labs/FLUX-2-pro`) | DeepInfra · 후불 | 66원 | 도형·그래프 선 정밀 보존 | 단가 최고, 작은 한글 주의 |
   | GPT Image 2.5 Medium (`openai/gpt-image-2.5/flare/edit`) | fal.ai · 선불 $1~ | 32원 | 복잡한 필기 제거 지시·한글 보존 최고 | 선불 충전, 크레딧 1년 만료 |
 
+  - 1장당 예상은 DeepInfra 공시 단가(2026-12-13 확인)에 **환율 1,325원/$ · 부가세 10%**를 더한 추정치다.
+    `Qwen-Image-3.0-Pro` 는 출력 `$0.0344`(1.5K 이하) + 입력 `$0.00275` = `$0.03715`(약 54원),
+    `FLUX.2 Pro` 는 입력 `$0.015/MP` + 출력 `$0.030`(첫 1MP) = `$0.045`(약 66원) 기준이다.
   - 키가 없으면 실행 대신 **"유료 API 키 설정 필요"** 안내만 띄우고 호출하지 않는다. 실행 전 금액 확인창이 뜬다.
   - 키는 DeepInfra(`c15_deepinfra_key`)·fal.ai(`c15_fal_key`) 모두 **localStorage 에만** 저장
   - DeepInfra 는 `POST /v1/openai/images/edits`(multipart: model·prompt·image·n·size·response_format=b64_json),
@@ -55,7 +58,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.4`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.5`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 

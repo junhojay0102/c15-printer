@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "2026.12.13.4"
-CACHE = "c15-printer-v9"
+VERSION = "2026.12.13.5"
+CACHE = "c15-printer-v10"
 
 JS_BOOT = r"""
 var __out = [];
@@ -278,9 +278,17 @@ JS_TESTS = r"""
   check("복원 모델 4종", RS.MODELS.length === 4, RS.MODELS.length);
   check("모델 id 순서", RS.MODELS.map(function (m) { return m.id; }).join(",") === "klein9b,qwen,flux2pro,gpt25m",
     RS.MODELS.map(function (m) { return m.id; }).join(","));
-  check("1장당 예상 원화 22/36/66/32",
-    RS.MODELS.map(function (m) { return m.krw; }).join("/") === "22/36/66/32",
+  check("1장당 예상 원화 22/54/66/32",
+    RS.MODELS.map(function (m) { return m.krw; }).join("/") === "22/54/66/32",
     RS.MODELS.map(function (m) { return m.krw; }).join("/"));
+  check("Qwen 공시 단가 $0.03715 = 출력 0.0344 + 입력 0.00275", RS.modelById("qwen").usd === 0.0372, RS.modelById("qwen").usd);
+  check("FLUX.2 Pro 1MP 편집 $0.045 = 입력 0.015 + 출력 0.030", RS.modelById("flux2pro").usd === 0.045, RS.modelById("flux2pro").usd);
+  check("환율 1,325원/$ · 부가세 10% 로 원화 계산 일치",
+    RS.USD_KRW === 1325 && RS.MODELS.every(function (m) { return Math.round(m.usd * 1.1 * RS.USD_KRW) === m.krw; }),
+    RS.USD_KRW + " · " + RS.MODELS.map(function (m) {
+      return m.id + " " + m.krw + "원(계산 " + (m.usd * 1.1 * RS.USD_KRW).toFixed(2) + ")";
+    }).join(", "));
+  check("Qwen 라벨도 54원", RS.modelById("qwen").label.indexOf("54원/장") >= 0, RS.modelById("qwen").label);
   check("제공자 매핑(3 DeepInfra + 1 fal)",
     RS.MODELS.filter(function (m) { return m.provider === "deepinfra"; }).length === 3 &&
     RS.modelById("gpt25m").provider === "fal", RS.providerOf("gpt25m"));
@@ -745,7 +753,7 @@ def file_checks(results):
     results.append(("AI 복원 3번째 모드", 'data-aimode="restore"' in html and 'id="ai-restore-panel"' in html, ""))
     for opt in (
         "FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)",
-        "Qwen Image Edit (DeepInfra · 후불 약 36원/장)",
+        "Qwen Image Edit (DeepInfra · 후불 약 54원/장)",
         "FLUX.2 Pro (DeepInfra · 후불 약 66원/장)",
         "GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)",
     ):

@@ -612,7 +612,7 @@
             <label for="ai-restore-model">복원 모델 (유료 · 1장당 예상)</label>
             <select id="ai-restore-model">
               <option value="klein9b">FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)</option>
-              <option value="qwen">Qwen Image Edit (DeepInfra · 후불 약 36원/장)</option>
+              <option value="qwen">Qwen Image Edit (DeepInfra · 후불 약 54원/장)</option>
               <option value="flux2pro">FLUX.2 Pro (DeepInfra · 후불 약 66원/장)</option>
               <option value="gpt25m">GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)</option>
             </select>
@@ -836,7 +836,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.13.4</span>
+      <span class="ver-text" id="app-version">v2026.12.13.5</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -846,16 +846,16 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=2026.12.13.4"></script>
-<script src="./qr.js?v=2026.12.13.4"></script>
-<script src="./scan.js?v=2026.12.13.4"></script>
-<script src="./erase.js?v=2026.12.13.4"></script>
-<script src="./restore.js?v=2026.12.13.4"></script>
-<script src="./gemini.js?v=2026.12.13.4"></script>
-<script src="./history.js?v=2026.12.13.4"></script>
+<script src="./protocol.js?v=2026.12.13.5"></script>
+<script src="./qr.js?v=2026.12.13.5"></script>
+<script src="./scan.js?v=2026.12.13.5"></script>
+<script src="./erase.js?v=2026.12.13.5"></script>
+<script src="./restore.js?v=2026.12.13.5"></script>
+<script src="./gemini.js?v=2026.12.13.5"></script>
+<script src="./history.js?v=2026.12.13.5"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.13.4";
+  const APP_VERSION = "2026.12.13.5";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1860,8 +1860,8 @@
   /* 실제 모델 단가(2026-12-13 확인). 화면 원화는 예상치라 참고용으로 같이 적어 둔다. */
   const UNIT_NOTE = {
     klein9b: "DeepInfra FLUX-2-klein-9b $0.015×(w/1024)×(h/1024)",
-    qwen: "DeepInfra Qwen-Image-3.0-Pro $0.0344(1.5K 이하)+입력 $0.00275",
-    flux2pro: "DeepInfra FLUX-2-pro $0.015/장",
+    qwen: "DeepInfra Qwen-Image-3.0-Pro 출력 $0.0344(1.5K 이하) + 입력 $0.00275 = $0.03715/장",
+    flux2pro: "DeepInfra FLUX.2 Pro 입력 $0.015/MP + 출력 $0.030(첫 1MP) = $0.045/장",
     gpt25m: "fal GPT Image 2.5 medium $0.0132 + 참조 $0.008"
   };
 
