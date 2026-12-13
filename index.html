@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>C15 라벨 프린터</title>
-<meta name="description" content="Mertouch C15 블루투스 열전사 프린터로 오답 라벨을 바로 뽑는 앱">
+<title>C15 라벨 프린터 · AI 문제 라벨</title>
+<meta name="description" content="문제집 사진을 스캔 보정하고 제미나이로 문제·힌트를 정리해 C15 블루투스 프린터로 바로 뽑는 앱">
 <meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
@@ -87,12 +87,7 @@
     justify-content: space-between;
     gap: 12px;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-width: 0;
-  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
   .c15-dot {
     width: 38px;
     height: 38px;
@@ -104,27 +99,9 @@
     flex-shrink: 0;
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
   }
-  .brand h1 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .status-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-  .led {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--muted);
-    flex-shrink: 0;
-  }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .status-line { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .led { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
   .led.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .led.busy { background: var(--warn); }
 
@@ -148,12 +125,10 @@
   }
   .btn:active { transform: scale(0.97); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-primary {
-    background: var(--accent);
-    border-color: transparent;
-    color: #fff;
-  }
+  .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--accent-2); }
+  .btn-mini { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
+  .btn.wide { width: 100%; padding: 12px; font-size: 14px; }
 
   .notice {
     background: var(--accent-soft);
@@ -168,19 +143,9 @@
   .notice.show { display: block; }
   .notice b { color: var(--accent); }
 
-  .hint {
-    font-size: 11.5px;
-    line-height: 1.6;
-    color: var(--muted);
-    margin: 10px 2px 0;
-  }
-  .hint code {
-    font-family: "JetBrains Mono", monospace;
-    font-size: 11px;
-    background: var(--surface-2);
-    padding: 1px 4px;
-    border-radius: 4px;
-  }
+  .hint { font-size: 11.5px; line-height: 1.6; color: var(--muted); margin: 10px 2px 0; }
+  .hint code { font-family: "JetBrains Mono", monospace; font-size: 11px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+  .hint a { color: var(--accent); }
   .install-row {
     display: flex;
     align-items: center;
@@ -196,16 +161,11 @@
   .install-row[hidden] { display: none; }
 
   /* Tabs */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 14px;
-  }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
   .tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
     background: var(--surface-2);
     padding: 4px;
     border-radius: 12px;
@@ -216,51 +176,40 @@
     background: transparent;
     color: var(--muted);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
-    padding: 8px 6px;
+    padding: 9px 2px;
     border-radius: 9px;
     cursor: pointer;
+    white-space: nowrap;
   }
-  .tab.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-  }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
   .panel { display: none; }
   .panel.active { display: block; }
 
-  /* Preset list */
-  .preset-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .preset-item {
+  /* 단계 머리 */
+  .step-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 11px;
-    background: var(--bg);
-    cursor: pointer;
-    text-align: left;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--text);
-    font-family: inherit;
+    margin: 16px 0 8px;
   }
-  .preset-item.selected {
-    border-color: var(--accent);
-    background: var(--accent-soft);
+  .step-head:first-child { margin-top: 0; }
+  .step-head small { font-weight: 500; font-size: 11px; color: var(--muted); }
+  .step-no {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700;
+    display: grid; place-items: center; flex-shrink: 0;
   }
-  .preset-title { font-size: 13.5px; font-weight: 600; }
-  .preset-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: "JetBrains Mono", monospace; }
 
-  /* Text editor */
+  /* 입력 */
   .field { margin-bottom: 10px; }
   .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
-  input[type="text"], textarea, select {
+  input[type="text"], input[type="password"], textarea, select {
     width: 100%;
     border: 1px solid var(--line);
     border-radius: 10px;
@@ -270,68 +219,139 @@
     font-size: 14px;
     padding: 9px 11px;
   }
-  textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+  input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+  textarea.short { min-height: 56px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .range-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 2px 0 10px; color: var(--text); }
+  .check input { width: auto; accent-color: var(--accent); }
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 
-  /* Upload zone */
+  /* 업로드 */
+  .shot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .upload-box {
     border: 1.5px dashed var(--line);
     border-radius: 12px;
-    padding: 18px 12px;
+    padding: 16px 10px;
     text-align: center;
     background: var(--bg);
     cursor: pointer;
     display: block;
   }
   .upload-box input { display: none; }
-  .upload-box strong { display: block; font-size: 14px; margin-bottom: 4px; }
-  .upload-box span { font-size: 12px; color: var(--muted); }
+  .upload-box strong { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .upload-box span { font-size: 11.5px; color: var(--muted); line-height: 1.4; display: block; }
+  .upload-box:active { border-color: var(--accent); }
 
-  /* Settings */
-  .settings-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .range-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
-  input[type="range"] { width: 100%; accent-color: var(--accent); }
-
-  /* Thermal Paper Preview */
-  .preview-shell {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 14px;
-  }
-  .preview-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .preview-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
-  .mono-pill {
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
     font-family: "JetBrains Mono", monospace;
-    font-size: 11.5px;
+    font-size: 10.5px;
     color: var(--muted);
     background: var(--surface-2);
     padding: 4px 8px;
-    border-radius: 7px;
+    border-radius: 999px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  .crop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 10px 0 4px; }
+  .crop-cell { font-size: 11px; color: var(--muted); }
+  .crop-cell span { display: flex; justify-content: space-between; }
+  .scan-preview {
+    width: 100%;
+    max-width: 300px;
+    display: block;
+    margin: 10px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    image-rendering: pixelated;
+  }
+  .scan-preview[hidden] { display: none; }
+  .preview-cap { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+  /* Gemini 설정 패널 */
+  .key-panel {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 0 12px;
+    margin-bottom: 10px;
+  }
+  .key-panel summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 10px 0; color: var(--muted); }
+  .key-panel[open] summary { color: var(--text); }
+  .key-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+  .key-status { font-size: 11.5px; color: var(--muted); }
+  .input-row { display: flex; gap: 6px; }
+  .input-row input { flex: 1; min-width: 0; }
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    background: var(--surface-2);
+    padding: 3px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.10); }
+  .gen-status {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    display: none;
+  }
+  .gen-status.show { display: block; }
+  .gen-status.err { background: rgba(220, 38, 38, 0.10); color: var(--danger); }
+  .gen-status.ok { background: rgba(22, 163, 74, 0.12); color: var(--ok); }
+
+  /* 이전 인쇄 */
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
+  .hist-item {
+    display: flex; gap: 10px; align-items: center;
+    border: 1px solid var(--line); border-radius: 11px;
+    padding: 8px; background: var(--bg); cursor: pointer;
+    color: var(--text); font-family: inherit; text-align: left;
+  }
+  .hist-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .hist-thumb { width: 48px; height: 60px; object-fit: contain; background: #fff; border-radius: 6px; border: 1px solid var(--line); flex-shrink: 0; }
+  .hist-meta { flex: 1; min-width: 0; }
+  .hist-title { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; font-family: "JetBrains Mono", monospace; }
+  .hist-btns { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+  .hist-btns .btn { padding: 4px 8px; font-size: 10.5px; border-radius: 7px; }
+  .empty-tip { font-size: 12.5px; color: var(--muted); line-height: 1.65; padding: 6px 2px 10px; }
+  .empty-tip b { color: var(--text); }
+
+  /* 미리보기 */
+  .preview-shell { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .preview-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+  .preview-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
+  .mono-pill { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--muted); background: var(--surface-2); padding: 4px 8px; border-radius: 7px; }
   .paper-stage {
     background: var(--surface-2);
     border-radius: 12px;
     padding: 16px 12px;
     display: flex;
     justify-content: center;
-    max-height: 520px;
+    max-height: 560px;
     overflow-y: auto;
   }
   .paper-roll {
@@ -344,132 +364,56 @@
     padding: 8px 0;
     line-height: 0;
   }
-  canvas#preview {
-    width: 100%;
-    height: auto;
-    image-rendering: pixelated;
-    display: block;
-  }
+  canvas#preview { width: 100%; height: auto; image-rendering: pixelated; display: block; }
 
   /* 작은 설정 한 줄 (프로토콜 · 상태 확인) */
   .mini-card { display: flex; flex-direction: column; gap: 9px; padding: 12px; }
   .mini-row { display: flex; align-items: center; gap: 8px; }
-  .mini-row label {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--muted);
-    flex-shrink: 0;
-  }
-  .mini-row select {
-    flex: 1;
-    min-width: 0;
-    font-size: 12.5px;
-    padding: 7px 9px;
-  }
+  .mini-row label { font-size: 11.5px; font-weight: 600; color: var(--muted); flex-shrink: 0; }
+  .mini-row select { flex: 1; min-width: 0; font-size: 12.5px; padding: 7px 9px; }
   .mini-row .btn { flex-shrink: 0; padding: 7px 11px; font-size: 12.5px; }
-  .mini-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-size: 11px;
-    color: var(--muted);
-  }
+  .mini-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--muted); }
   .mini-meta .mono-pill { padding: 2px 7px; font-size: 10.5px; flex-shrink: 0; }
   .mini-meta #diag-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* Footer (버전 · 진단 코드) */
+  /* Footer */
   .app-footer {
     grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    margin-top: 2px;
-    padding: 11px 4px 2px;
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 6px 10px;
+    margin-top: 2px; padding: 11px 4px 2px;
     border-top: 1px solid var(--line);
-    font-size: 11.5px;
-    color: var(--muted);
+    font-size: 11.5px; color: var(--muted);
   }
-  @media (min-width: 780px) {
-    .app-footer { justify-content: space-between; }
-  }
+  @media (min-width: 780px) { .app-footer { justify-content: space-between; } }
   .foot-left, .foot-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .foot-left { flex-wrap: wrap; justify-content: center; }
-  .ver-text {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-    font-size: 11.5px;
-    color: var(--muted);
-    letter-spacing: 0.01em;
-  }
+  .ver-text { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; color: var(--muted); letter-spacing: 0.01em; }
   .diag-chip {
-    appearance: none;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--muted);
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-    font-size: 10.5px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    cursor: pointer;
-    max-width: 40vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    appearance: none; border: 1px solid var(--line); background: var(--surface);
+    color: var(--muted); font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10.5px; padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .diag-chip:hover, .diag-chip:focus-visible { border-color: var(--accent); color: var(--text); }
-  .btn-mini { padding: 6px 10px; font-size: 11.5px; border-radius: 9px; }
 
-  /* Progress */
-  .prog-wrap {
-    margin-top: 10px;
-    display: none;
-  }
+  /* 진행률 */
+  .prog-wrap { margin-top: 10px; display: none; }
   .prog-wrap.show { display: block; }
-  .prog-bar {
-    height: 7px;
-    background: var(--surface-2);
-    border-radius: 99px;
-    overflow: hidden;
-  }
-  .prog-fill {
-    height: 100%;
-    width: 0%;
-    background: var(--accent);
-    transition: width 0.1s linear;
-  }
-  .prog-txt {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 5px;
-    display: flex;
-    justify-content: space-between;
-    font-family: "JetBrains Mono", monospace;
-  }
+  .prog-bar { height: 7px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.1s linear; }
+  .prog-txt { font-size: 12px; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; font-family: "JetBrains Mono", monospace; }
 
-  /* Sticky bottom action bar on mobile */
+  /* 모바일 하단 고정 버튼 */
   .action-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--surface); border-top: 1px solid var(--line);
     padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
-    display: flex;
-    gap: 8px;
-    z-index: 20;
+    display: flex; gap: 8px; z-index: 20;
   }
   .action-bar .btn { flex: 1; padding: 12px 10px; font-size: 14px; }
   @media (min-width: 780px) {
-    .action-bar {
-      position: static;
-      border-top: 0;
-      padding: 0;
-      background: transparent;
-      margin-top: 12px;
-    }
+    .action-bar { position: static; border-top: 0; padding: 0; background: transparent; margin-top: 12px; }
   }
 </style>
 </head>
@@ -506,57 +450,201 @@
     </div>
 
     <div class="card">
-      <div class="tabs">
-        <button class="tab active" data-tab="presets" type="button">오답 라벨</button>
-        <button class="tab" data-tab="text" type="button">직접 쓰기</button>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="ai" type="button">AI로 만들기</button>
         <button class="tab" data-tab="image" type="button">이미지</button>
+        <button class="tab" data-tab="text" type="button">직접 쓰기</button>
+        <button class="tab" data-tab="history" type="button">이전 인쇄</button>
       </div>
 
-      <div id="panel-presets" class="panel active">
-        <div class="preset-grid" id="preset-list">
-          <button class="preset-item" type="button" disabled>
-            <div>
-              <div class="preset-title">라벨 목록 불러오는 중…</div>
-              <div class="preset-sub">labels.json</div>
+      <!-- ===================== 1. AI로 만들기 ===================== -->
+      <div id="panel-ai" class="panel active">
+        <div class="step-head"><span class="step-no">1</span>문제집 사진 <small>문제 본문이 크게</small></div>
+        <div class="shot-row">
+          <label class="upload-box">
+            <input id="ai-camera" type="file" accept="image/*" capture="environment">
+            <strong>📷 사진 찍기</strong>
+            <span>카메라로 바로</span>
+          </label>
+          <label class="upload-box">
+            <input id="ai-file" type="file" accept="image/*">
+            <strong>🖼️ 갤러리</strong>
+            <span>찍어 둔 사진·캡처</span>
+          </label>
+        </div>
+
+        <div class="step-head"><span class="step-no">2</span>회전 · 자르기 · 스캔 보정</div>
+        <div class="btn-row">
+          <button id="ai-rot-ccw" class="btn btn-mini" type="button">↺ 90°</button>
+          <button id="ai-rot-cw" class="btn btn-mini" type="button">↻ 90°</button>
+          <button id="ai-crop-reset" class="btn btn-mini" type="button">자르기 초기화</button>
+          <span id="ai-src-info" class="pill">사진 없음</span>
+        </div>
+        <div class="crop-grid">
+          <div class="crop-cell"><span>위 <b id="ai-crop-top-v">0%</b></span><input id="ai-crop-top" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>아래 <b id="ai-crop-bottom-v">0%</b></span><input id="ai-crop-bottom" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>왼쪽 <b id="ai-crop-left-v">0%</b></span><input id="ai-crop-left" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>오른쪽 <b id="ai-crop-right-v">0%</b></span><input id="ai-crop-right" type="range" min="0" max="60" value="0"></div>
+        </div>
+        <div class="field">
+          <label for="ai-mode-select">보정 프리셋</label>
+          <select id="ai-mode-select">
+            <option value="document">문서 스캔 (그림자 제거)</option>
+            <option value="dither">원본 / 부드러운 디더링</option>
+            <option value="pencil">필기 약하게 지우기 (강한 대비)</option>
+          </select>
+        </div>
+        <div class="range-row"><span>보정 강도</span><span id="ai-strength-v">60</span></div>
+        <input id="ai-strength" type="range" min="0" max="100" value="60">
+        <canvas id="ai-scan-preview" class="scan-preview" hidden></canvas>
+        <div id="ai-preview-cap" class="preview-cap"></div>
+
+        <div class="step-head"><span class="step-no">3</span>제미나이로 문제·힌트 정리</div>
+        <details id="ai-keys" class="key-panel">
+          <summary>Gemini API 키 설정 (무료)</summary>
+          <div class="key-body">
+            <div id="ai-key-status" class="key-status">아직 키 없음</div>
+            <div class="input-row">
+              <input id="ai-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIza... 붙여 넣기">
+              <button id="ai-key-save" class="btn" type="button">키 저장</button>
+              <button id="ai-key-delete" class="btn" type="button" hidden>삭제</button>
             </div>
-            <span></span>
-          </button>
+            <div class="key-status">
+              무료 키: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a><br>
+              키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일이나 서버에는 들어가지 않아.
+            </div>
+          </div>
+        </details>
+        <div class="field">
+          <label for="ai-model">모델</label>
+          <select id="ai-model">
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (무료 티어 · 기본)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          </select>
         </div>
-        <p class="hint">새 라벨은 <code>labels.json</code>에 항목을 추가하고 <code>assets/</code>에 폭 384px PNG를 올리면 앱에 자동으로 반영돼. 닝닝이에게 만들어 달라고 하면 대신 올려 줄게.</p>
+        <div class="seg" id="ai-mode-seg">
+          <button data-aimode="reformat" class="on" type="button">문제 재조판</button>
+          <button data-aimode="overlay" type="button">사진 + 힌트</button>
+        </div>
+        <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (1~2줄)</label>
+        <button id="ai-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 문제·힌트 정리</button>
+        <div id="ai-gen-status" class="gen-status"></div>
+
+        <div class="field" id="ai-problem-field">
+          <label for="ai-problem">문제 (출력 전에 고쳐 쓸 수 있어)</label>
+          <textarea id="ai-problem" placeholder="제미나이가 읽은 문제가 여기에 들어와. 직접 써도 돼."></textarea>
+        </div>
+        <div class="field">
+          <label for="ai-hint">힌트</label>
+          <textarea id="ai-hint" class="short" placeholder="짧은 힌트 1~2줄"></textarea>
+        </div>
+        <div class="field">
+          <label for="ai-title">라벨 제목 (선택)</label>
+          <input id="ai-title" type="text" placeholder="예: 공수1 복소수">
+        </div>
+        <p class="hint">4. 오른쪽(모바일은 아래) <b>C15 바로 인쇄</b>를 누르면 돼. 인쇄한 라벨은 <b>이전 인쇄</b> 탭에 자동 저장돼.</p>
       </div>
 
-      <div id="panel-text" class="panel">
-        <div class="field">
-          <label for="txt-title">라벨 제목 (선택)</label>
-          <input id="txt-title" type="text" placeholder="예: 공수1 오답 메모" value="">
-        </div>
-        <div class="field">
-          <label for="txt-body">내용 (자동 줄바꿈 · 384px 맞춤)</label>
-          <textarea id="txt-body" placeholder="여기에 적으면 바로 열전사 미리보기가 만들어져."></textarea>
-        </div>
-        <div class="range-row"><span>글자 크기</span><span id="lbl-fsize">20px</span></div>
-        <input id="txt-fsize" type="range" min="15" max="30" value="20">
-      </div>
-
+      <!-- ===================== 2. 이미지 ===================== -->
       <div id="panel-image" class="panel">
-        <label class="upload-box">
-          <input id="file-in" type="file" accept="image/*">
-          <strong>이미지 파일 선택</strong>
-          <span>사진·캡처·라벨을 올리면 384px 흑백으로 맞춰 줘</span>
-        </label>
-        <div class="settings-grid">
-          <div class="field" style="margin:0">
-            <label for="img-mode">변환 방식</label>
-            <select id="img-mode">
-              <option value="threshold">문서·글씨 (선명 이진화)</option>
-              <option value="dither">사진·그림 (디더링)</option>
-            </select>
-          </div>
-          <div class="field" style="margin:0">
-            <label for="img-thresh">흑백 기준 (<span id="lbl-thresh">175</span>)</label>
-            <input id="img-thresh" type="range" min="80" max="230" value="175">
-          </div>
+        <div class="step-head"><span class="step-no">1</span>사진·이미지 불러오기</div>
+        <div class="shot-row">
+          <label class="upload-box">
+            <input id="img-camera" type="file" accept="image/*" capture="environment">
+            <strong>📷 사진 찍기</strong>
+            <span>카메라로 바로</span>
+          </label>
+          <label class="upload-box">
+            <input id="img-file" type="file" accept="image/*">
+            <strong>🖼️ 갤러리</strong>
+            <span>사진·캡처·라벨</span>
+          </label>
         </div>
+
+        <div class="step-head"><span class="step-no">2</span>회전 · 자르기 · 보정</div>
+        <div class="btn-row">
+          <button id="img-rot-ccw" class="btn btn-mini" type="button">↺ 90°</button>
+          <button id="img-rot-cw" class="btn btn-mini" type="button">↻ 90°</button>
+          <button id="img-crop-reset" class="btn btn-mini" type="button">자르기 초기화</button>
+          <span id="img-src-info" class="pill">사진 없음</span>
+        </div>
+        <div class="crop-grid">
+          <div class="crop-cell"><span>위 <b id="img-crop-top-v">0%</b></span><input id="img-crop-top" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>아래 <b id="img-crop-bottom-v">0%</b></span><input id="img-crop-bottom" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>왼쪽 <b id="img-crop-left-v">0%</b></span><input id="img-crop-left" type="range" min="0" max="60" value="0"></div>
+          <div class="crop-cell"><span>오른쪽 <b id="img-crop-right-v">0%</b></span><input id="img-crop-right" type="range" min="0" max="60" value="0"></div>
+        </div>
+        <div class="field">
+          <label for="img-mode-select">변환 방식</label>
+          <select id="img-mode-select">
+            <option value="document">문서·글씨 (스캔 보정)</option>
+            <option value="dither">사진·그림 (부드러운 디더링)</option>
+            <option value="pencil">연한 필기 지우기 (강한 대비)</option>
+          </select>
+        </div>
+        <div class="range-row"><span>보정 강도</span><span id="img-strength-v">60</span></div>
+        <input id="img-strength" type="range" min="0" max="100" value="60">
+        <canvas id="img-scan-preview" class="scan-preview" hidden></canvas>
+        <div id="img-preview-cap" class="preview-cap"></div>
+        <p class="hint">보정한 결과가 오른쪽 미리보기(모바일은 아래)에 바로 나와. <b>C15 바로 인쇄</b> 또는 <b>384px 저장</b>.</p>
+      </div>
+
+      <!-- ===================== 3. 직접 쓰기 ===================== -->
+      <div id="panel-text" class="panel">
+        <div class="seg" id="text-mode-seg">
+          <button data-tmode="write" class="on" type="button">텍스트 라벨</button>
+          <button data-tmode="qr" type="button">QR 코드 라벨</button>
+        </div>
+
+        <div id="tmode-write">
+          <div class="field">
+            <label for="txt-title">라벨 제목 (선택)</label>
+            <input id="txt-title" type="text" placeholder="예: 공수1 오답 메모" value="">
+          </div>
+          <div class="field">
+            <label for="txt-body">내용 (자동 줄바꿈 · 384px 맞춤)</label>
+            <textarea id="txt-body" placeholder="여기에 적으면 바로 열전사 미리보기가 만들어져."></textarea>
+          </div>
+          <div class="range-row"><span>글자 크기</span><span id="lbl-fsize">20px</span></div>
+          <input id="txt-fsize" type="range" min="15" max="30" value="20">
+        </div>
+
+        <div id="tmode-qr" hidden>
+          <div class="field">
+            <label for="qr-content">QR에 담을 주소 또는 글자</label>
+            <input id="qr-content" type="text" placeholder="https://... 또는 짧은 글자" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="qr-title">QR 위/아래 제목 (선택)</label>
+            <input id="qr-title" type="text" placeholder="예: 공수1 복소수 해설">
+          </div>
+          <div class="settings-grid">
+            <div class="field" style="margin:0">
+              <label for="qr-title-pos">제목 위치</label>
+              <select id="qr-title-pos">
+                <option value="top" selected>위</option>
+                <option value="bottom">아래</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0">
+              <label for="qr-size">QR 크기</label>
+              <select id="qr-size">
+                <option value="normal" selected>보통</option>
+                <option value="large">크게</option>
+              </select>
+            </div>
+          </div>
+          <div id="qr-info" class="pill" style="display:inline-block;margin-top:10px">내용을 넣으면 QR이 만들어져</div>
+          <p class="hint">QR은 앱 안에서 직접 만들어(오프라인 OK) 384px 흑백으로 찍어. 스캔이 잘 되게 흰 여백 4칸을 꼭 남겨.</p>
+        </div>
+      </div>
+
+      <!-- ===================== 4. 이전 인쇄 ===================== -->
+      <div id="panel-history" class="panel">
+        <div class="step-head"><span class="step-no">↺</span>이전에 인쇄한 라벨 <small>최근 20개</small></div>
+        <div id="history-empty" class="empty-tip">아직 인쇄 기록이 없어. 라벨을 인쇄하면 미리보기·제목·시각이 여기에 자동으로 쌓여.</div>
+        <div id="history-list" class="history-list"></div>
+        <p class="hint">카드를 누르면 미리보기, <b>다시 인쇄</b>로 바로 출력, <b>PNG</b>로 저장하거나 <b>삭제</b>할 수 있어. 20개를 넘으면 오래된 것부터 자동으로 지워져.</p>
       </div>
 
       <div class="settings-grid" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);">
@@ -621,7 +709,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.13.2</span>
+      <span class="ver-text" id="app-version">v2026.12.13.3</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -631,10 +719,14 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=2026.12.13.2"></script>
+<script src="./protocol.js?v=2026.12.13.3"></script>
+<script src="./qr.js?v=2026.12.13.3"></script>
+<script src="./scan.js?v=2026.12.13.3"></script>
+<script src="./gemini.js?v=2026.12.13.3"></script>
+<script src="./history.js?v=2026.12.13.3"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.13.2";
+  const APP_VERSION = "2026.12.13.3";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -644,158 +736,63 @@
   const canvas = $("#preview");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
-  // Persist user preferences individually in localStorage
+  /* ---------- 설정 저장 ---------- */
   const loadPref = (k, def) => {
     try { const v = localStorage.getItem(k); return v !== null ? v : def; } catch { return def; }
   };
   const savePref = (k, v) => {
     try { localStorage.setItem(k, String(v)); } catch {}
   };
+  const delPref = (k) => {
+    try { localStorage.removeItem(k); } catch {}
+  };
+
+  const storage = (() => {
+    try { localStorage.setItem("__c15_probe", "1"); localStorage.removeItem("__c15_probe"); return localStorage; }
+    catch { return null; }
+  })();
 
   $("#opt-darkness").value = loadPref("c15_darkness", "14000");
   $("#opt-feed").value = loadPref("c15_feed", "blank");
   $("#txt-fsize").value = loadPref("c15_fsize", "20");
   $("#lbl-fsize").textContent = $("#txt-fsize").value + "px";
-  $("#img-mode").value = loadPref("c15_img_mode", "threshold");
-  $("#img-thresh").value = loadPref("c15_img_thresh", "175");
-  $("#lbl-thresh").textContent = $("#img-thresh").value;
-
   $("#opt-darkness").addEventListener("change", (e) => savePref("c15_darkness", e.target.value));
   $("#opt-feed").addEventListener("change", (e) => savePref("c15_feed", e.target.value));
 
-  // Web Bluetooth availability check
   if (!navigator.bluetooth) {
     $("#ble-notice").classList.add("show");
     $("#ble-status").textContent = "웹뷰 블루투스 제한 · 크롬/저장 가능";
   }
 
-  let activeTab = "presets";
-  let uploadedImg = null;
-  let labels = [];
-  let presetButtons = [];
-  let allButton = null;
-  let currentPreset = null; // 라벨 id 또는 "ALL"
+  let activeTab = "ai";
+  let canvasPrintable = false;
+  let historySelected = null;
 
-  // labels.json 을 못 받았을 때 쓰는 기본 목록
-  const FALLBACK_LABELS = [
-    { id: "label_1", title: "1. 복소수 · 제곱실수 (유사 3문항)", file: "assets/label_1.png", description: "384×464px · 1-bit 고선명" },
-    { id: "label_2", title: "2. 절댓값 · 이차방정식 (유사 3문항)", file: "assets/label_2.png", description: "384×434px · 1-bit 고선명" },
-    { id: "label_3", title: "3. 근과 계수 · 켤레근 (유사 3문항)", file: "assets/label_3.png", description: "384×524px · 1-bit 고선명" },
-    { id: "label_4", title: "4. 접선 · [킬러] 심화 2문항", file: "assets/label_4.png", description: "384×584px · 1-bit 고선명" },
-    { id: "label_5", title: "5. 정답 및 핵심풀이", file: "assets/label_5.png", description: "384×694px · 1-bit 고선명" }
-  ];
+  const QR = window.C15QR;
+  const SCAN = window.C15Scan;
+  const GEM = window.C15Gemini;
+  const HIST = window.C15History;
 
-  // labels.json 의 file 은 저장소 루트 기준("assets/...") → 페이지 기준 상대경로로
-  // 라벨 이미지가 바뀌면 labels.json 의 version 값을 올린다 → 이미지 주소도 같이 바뀐다.
-  let labelsVersion = "1";
-  function assetUrl(file) {
-    const p = "./" + String(file).replace(/^\.?\//, "");
-    return p + (p.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(labelsVersion);
-  }
-
-  async function loadLabels() {
-    let list = null;
-    try {
-      const res = await fetch("./labels.json", { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      labelsVersion = String((data && (data.version || data.updated)) || "1");
-      list = Array.isArray(data) ? data : (data && data.labels);
-      if (!Array.isArray(list)) throw new Error("labels 배열 없음");
-    } catch (err) {
-      console.warn("labels.json 로드 실패 · 내장 목록으로 동작:", err);
-      list = null;
-    }
-    const source = (list && list.length) ? list : FALLBACK_LABELS;
-    labels = source
-      .filter((l) => l && (l.file || l.src))
-      .map((l, i) => ({
-        id: String(l.id || "label_" + (i + 1)),
-        title: String(l.title || l.name || "라벨 " + (i + 1)),
-        file: String(l.file || l.src),
-        description: String(l.description || "")
-      }));
-    if (!labels.length) labels = FALLBACK_LABELS.slice();
-    renderPresetList();
-  }
-
-  function renderPresetList() {
-    const box = $("#preset-list");
-    box.innerHTML = "";
-    presetButtons = [];
-    allButton = null;
-
-    labels.forEach((l) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "preset-item";
-      b.dataset.id = l.id;
-
-      const inner = document.createElement("div");
-      const t = document.createElement("div");
-      t.className = "preset-title";
-      t.textContent = l.title;
-      const s = document.createElement("div");
-      s.className = "preset-sub";
-      s.textContent = l.description || l.file;
-      inner.append(t, s);
-
-      const mark = document.createElement("span");
-      b.append(inner, mark);
-      b.addEventListener("click", () => selectPreset(l.id));
-      box.append(b);
-      presetButtons.push(b);
-    });
-
-    if (labels.length > 1) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "preset-item";
-      b.dataset.id = "ALL";
-
-      const inner = document.createElement("div");
-      const t = document.createElement("div");
-      t.className = "preset-title";
-      t.textContent = `전체 ${labels.length}개 이어 뽑기`;
-      const s = document.createElement("div");
-      s.className = "preset-sub";
-      s.textContent = "384px · 점선 구분선 포함";
-      inner.append(t, s);
-
-      const mark = document.createElement("span");
-      b.append(inner, mark);
-      b.addEventListener("click", () => selectPreset("ALL"));
-      box.append(b);
-      presetButtons.push(b);
-      allButton = b;
+  /* ==================== 공통 캔버스 도우미 ==================== */
+  function toImageData(img) {
+    try { return new ImageData(new Uint8ClampedArray(img.data), img.width, img.height); }
+    catch {
+      const c = document.createElement("canvas");
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext("2d");
+      const id = g.createImageData(img.width, img.height);
+      id.data.set(img.data);
+      return id;
     }
   }
 
-  function selectPreset(id) {
-    currentPreset = id;
-    savePref("c15_preset", id);
-    presetButtons.forEach((b) => {
-      const on = b.dataset.id === id;
-      b.classList.toggle("selected", on);
-      const span = b.querySelector("span");
-      if (span) span.textContent = on ? "선택됨" : "";
-    });
-    if (activeTab === "presets") renderPreset();
+  function canvasFromImage(img) {
+    const c = document.createElement("canvas");
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d");
+    g.putImageData(toImageData(img), 0, 0);
+    return c;
   }
-
-  // Tab switching
-  $$(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      $$(".tab").forEach((b) => b.classList.remove("active"));
-      $$(".panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      activeTab = btn.dataset.tab;
-      $("#panel-" + activeTab).classList.add("active");
-      renderActive();
-    });
-  });
-
-  // Preset selection (목록은 labels.json 으로 그리고, 선택은 selectPreset 이 처리)
 
   function loadImage(src) {
     return new Promise((res, rej) => {
@@ -806,134 +803,19 @@
     });
   }
 
-  async function renderPreset() {
-    const selected = labels.find((l) => l.id === currentPreset) || labels[0];
-    if (!selected) return;
-
-    try {
-      if (currentPreset === "ALL" && labels.length > 1) {
-        const imgs = await Promise.all(labels.map((l) => loadImage(assetUrl(l.file))));
-        const gap = 16;
-        const totalH = imgs.reduce((s, im) => s + im.height, 0) + gap * (imgs.length - 1);
-        canvas.width = WIDTH;
-        canvas.height = totalH;
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, WIDTH, totalH);
-        let y = 0;
-        imgs.forEach((im, i) => {
-          ctx.drawImage(im, 0, y);
-          y += im.height;
-          if (i < imgs.length - 1) {
-            ctx.fillStyle = "#000";
-            for (let x = 24; x < WIDTH - 24; x += 14) {
-              ctx.fillRect(x, y + 7, 7, 2);
-            }
-            y += gap;
-          }
-        });
-        if (allButton) {
-          const sub = allButton.querySelector(".preset-sub");
-          if (sub) sub.textContent = `${WIDTH}×${totalH}px · 점선 구분선 포함`;
-        }
-      } else {
-        const im = await loadImage(assetUrl(selected.file));
-        canvas.width = WIDTH;
-        canvas.height = im.height;
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, WIDTH, im.height);
-        ctx.drawImage(im, 0, 0);
-      }
-    } catch (err) {
-      console.warn("라벨 이미지 로드 실패:", err);
-      drawCanvasMessage("라벨 이미지를 불러오지 못했어.\n인터넷 연결을 확인한 뒤 다시 열어 줘.");
-      return;
-    }
-    $("#dim-pill").textContent = `${canvas.width} × ${canvas.height} px`;
-  }
-
-  function drawCanvasMessage(text) {
-    canvas.width = WIDTH;
-    canvas.height = 200;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, WIDTH, 200);
-    ctx.fillStyle = "#000";
-    ctx.textBaseline = "top";
-    ctx.font = "600 16px Pretendard, sans-serif";
-    text.split("\n").forEach((ln, i) => ctx.fillText(ln, 16, 24 + i * 26));
-    $("#dim-pill").textContent = `${canvas.width} × ${canvas.height} px`;
-  }
-
   function wrapLines(text, maxW, font) {
     ctx.font = font;
     const out = [];
-    for (const para of text.split("\n")) {
+    for (const para of String(text).split("\n")) {
       if (!para) { out.push(""); continue; }
       let cur = "";
       for (const ch of para) {
         if (ctx.measureText(cur + ch).width <= maxW) cur += ch;
-        else { out.push(cur); cur = ch; }
+        else { if (cur) out.push(cur); cur = ch; }
       }
       if (cur) out.push(cur);
     }
     return out;
-  }
-
-  let textCanvasEmpty = false;
-
-  function renderTextLabel() {
-    const title = $("#txt-title").value.trim();
-    const body = $("#txt-body").value;
-    if (!title && !body.trim()) {
-      // 빈 상태: 안내 문구만 그린다(인쇄·저장 대상 아님)
-      textCanvasEmpty = true;
-      canvas.width = WIDTH;
-      canvas.height = 160;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, WIDTH, 160);
-      ctx.fillStyle = "#000";
-      ctx.textAlign = "center";
-      ctx.font = "600 17px Pretendard, sans-serif";
-      ctx.fillText("내용을 입력하면", WIDTH / 2, 68);
-      ctx.fillText("여기에 미리보기가 나와", WIDTH / 2, 94);
-      ctx.font = "500 13px Pretendard, sans-serif";
-      ctx.fillText("제목은 비워도 돼", WIDTH / 2, 122);
-      ctx.textAlign = "left";
-      $("#dim-pill").textContent = `${WIDTH} × 160 px`;
-      return;
-    }
-    textCanvasEmpty = false;
-    const fsize = parseInt($("#txt-fsize").value, 10);
-    const pad = 16;
-    const maxW = WIDTH - pad * 2;
-    const bodyFont = `600 ${fsize}px Pretendard, sans-serif`;
-    const titleFont = `800 ${Math.min(fsize + 4, 30)}px Pretendard, sans-serif`;
-    const lineH = Math.round(fsize * 1.45);
-    const lines = wrapLines(body, maxW, bodyFont);
-
-    let h = pad * 2 + lines.length * lineH + (title ? fsize + 24 : 0);
-    h = Math.max(h, 120);
-    canvas.width = WIDTH;
-    canvas.height = h;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, WIDTH, h);
-    ctx.fillStyle = "#000";
-    ctx.textBaseline = "top";
-
-    let y = pad;
-    if (title) {
-      ctx.font = titleFont;
-      ctx.fillText(title, pad, y);
-      y += fsize + 10;
-      ctx.fillRect(pad, y, maxW, 2);
-      y += 12;
-    }
-    ctx.font = bodyFont;
-    for (const ln of lines) {
-      ctx.fillText(ln, pad, y);
-      y += lineH;
-    }
-    thresholdCanvas(175);
-    $("#dim-pill").textContent = `${canvas.width} × ${canvas.height} px`;
   }
 
   function thresholdCanvas(thresh) {
@@ -948,111 +830,749 @@
     ctx.putImageData(imgData, 0, 0);
   }
 
-  function floydSteinberg() {
-    const w = canvas.width, h = canvas.height;
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const d = imgData.data;
-    const gray = new Float32Array(w * h);
-    for (let i = 0; i < w * h; i++) {
-      const p = i * 4;
-      gray[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
-    }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = y * w + x;
-        const oldP = gray[idx];
-        const newP = oldP < 128 ? 0 : 255;
-        gray[idx] = newP;
-        const err = oldP - newP;
-        if (x + 1 < w) gray[idx + 1] += err * 7 / 16;
-        if (y + 1 < h) {
-          if (x > 0) gray[idx + w - 1] += err * 3 / 16;
-          gray[idx + w] += err * 5 / 16;
-          if (x + 1 < w) gray[idx + w + 1] += err * 1 / 16;
-        }
-      }
-    }
-    for (let i = 0; i < w * h; i++) {
-      const p = i * 4, v = gray[i] < 128 ? 0 : 255;
-      d[p] = d[p + 1] = d[p + 2] = v;
-      d[p + 3] = 255;
-    }
-    ctx.putImageData(imgData, 0, 0);
+  function dashedLine(x0, y, x1) {
+    ctx.fillStyle = "#000";
+    for (let x = x0; x < x1; x += 13) ctx.fillRect(x, y, 7, 2);
   }
 
-  function renderUploaded() {
-    if (!uploadedImg) {
-      canvas.width = WIDTH;
-      canvas.height = 180;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, WIDTH, 180);
-      ctx.fillStyle = "#000";
-      ctx.font = "600 16px Pretendard, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("이미지를 선택하면 여기에 표시돼", WIDTH / 2, 82);
-      ctx.textAlign = "left";
-      $("#dim-pill").textContent = "384 × 180 px";
-      return;
+  function updateDim() {
+    $("#dim-pill").textContent = `${canvas.width} × ${canvas.height} px`;
+  }
+
+  function drawCanvasMessage(text) {
+    canvasPrintable = false;
+    canvas.width = WIDTH;
+    canvas.height = 190;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, WIDTH, 190);
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.font = "600 15px Pretendard, sans-serif";
+    String(text).split("\n").forEach((ln, i) => ctx.fillText(ln, 14, 26 + i * 24));
+    updateDim();
+  }
+
+  function drawEmptyForTab(tab) {
+    if (tab === "ai") drawCanvasMessage("1) 문제집 사진을 찍거나 올리고\n2) 회전·자르기·스캔 보정한 다음\n3) 제미나이로 문제와 힌트를 정리하면\n여기에 인쇄 라벨이 나와.");
+    else if (tab === "image") drawCanvasMessage("사진을 올리면 384px 흑백 라벨로\n여기에 바로 보여.");
+    else if (tab === "text") drawCanvasMessage("내용을 입력하면\n여기에 미리보기가 나와.\n제목은 비워도 돼.");
+    else if (tab === "history") drawCanvasMessage("이전에 인쇄한 라벨이 없어.\n라벨을 인쇄하면 여기에 쌓여.");
+    else drawCanvasMessage("미리보기");
+  }
+
+  /* ==================== 사진 스캔 편집기 ==================== */
+  function initScanEditor(prefix, options) {
+    const o = options || {};
+    const el = (s) => document.getElementById(prefix + "-" + s);
+    const ed = {
+      prefix,
+      source: null,
+      rotation: 0,
+      fileName: "",
+      labelCanvas: null,
+      processedCanvas: null,
+      busy: false
+    };
+
+    const camera = el("camera");
+    const file = el("file");
+    const preview = el("scan-preview");
+    const info = el("src-info");
+    const cap = el("preview-cap");
+    const strength = el("strength");
+    const strengthV = el("strength-v");
+    const modeSel = el("mode-select");
+
+    ed.mode = loadPref("c15_" + prefix + "_mode", o.defaultMode || "document");
+    if ([...modeSel.options].some((x) => x.value === ed.mode)) modeSel.value = ed.mode;
+    else ed.mode = modeSel.value;
+    const defStrength = o.defaultStrength == null ? 60 : o.defaultStrength;
+    strength.value = loadPref("c15_" + prefix + "_strength", String(defStrength));
+    strengthV.textContent = strength.value;
+
+    function cropPct() {
+      return {
+        top: Number(el("crop-top").value),
+        bottom: Number(el("crop-bottom").value),
+        left: Number(el("crop-left").value),
+        right: Number(el("crop-right").value)
+      };
     }
-    const h = Math.max(1, Math.round(uploadedImg.height * (WIDTH / uploadedImg.width)));
+    function showCropLabels() {
+      ["top", "bottom", "left", "right"].forEach((k) => {
+        const v = el("crop-" + k + "-v");
+        if (v) v.textContent = el("crop-" + k).value + "%";
+      });
+    }
+
+    function drawRotated(img, deg, maxSide) {
+      const rad = deg * Math.PI / 180;
+      const rw = (deg % 180 === 0) ? img.width : img.height;
+      const rh = (deg % 180 === 0) ? img.height : img.width;
+      const scale = Math.min(1, maxSide / Math.max(rw, rh));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(rw * scale));
+      c.height = Math.max(1, Math.round(rh * scale));
+      const g = c.getContext("2d");
+      g.save();
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate(rad);
+      g.drawImage(img, -img.width * scale / 2, -img.height * scale / 2, img.width * scale, img.height * scale);
+      g.restore();
+      return {
+        width: c.width, height: c.height,
+        data: g.getImageData(0, 0, c.width, c.height).data
+      };
+    }
+
+    let timer = null;
+    function schedule() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(renderNow, 50);
+    }
+
+    function renderNow() {
+      timer = null;
+      showCropLabels();
+      if (!ed.source) {
+        preview.hidden = true;
+        cap.textContent = "";
+        info.textContent = "사진 없음";
+        ed.labelCanvas = null;
+        ed.processedCanvas = null;
+        if (o.onChange) o.onChange();
+        return;
+      }
+      try {
+        const rotated = drawRotated(ed.source, ed.rotation, 1200);
+        const cropped = SCAN.cropPercent(rotated, cropPct());
+        if (cropped.width < 8 || cropped.height < 8) {
+          drawEmptyForTab(o.tab || prefix);
+          info.textContent = "자르기가 너무 좁아";
+          return;
+        }
+        const processed = SCAN.processScan(cropped, { mode: ed.mode, strength: Number(strength.value) });
+        ed.processedCanvas = canvasFromImage(processed);
+        const label = SCAN.toWidth(processed, WIDTH);
+        ed.labelCanvas = canvasFromImage(label);
+
+        preview.hidden = false;
+        preview.width = label.width;
+        preview.height = label.height;
+        preview.getContext("2d").putImageData(toImageData(label), 0, 0);
+
+        const rotTxt = ed.rotation ? ` · 회전 ${ed.rotation}°` : "";
+        info.textContent = `${cropped.width}×${cropped.height}${rotTxt}`;
+        cap.textContent = `라벨 ${label.width}×${label.height}px · ${modeSel.options[modeSel.selectedIndex].textContent}`;
+        if (o.onChange) o.onChange();
+      } catch (err) {
+        console.warn("스캔 보정 실패:", err);
+        preview.hidden = true;
+        info.textContent = "보정 실패";
+        ed.labelCanvas = null;
+        if (o.onChange) o.onChange();
+      }
+    }
+
+    function loadFile(f) {
+      if (!f) return;
+      ed.fileName = f.name || "photo";
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = () => {
+        ed.source = im;
+        ed.rotation = 0;
+        URL.revokeObjectURL(url);
+        renderNow();
+      };
+      im.onerror = () => {
+        URL.revokeObjectURL(url);
+        info.textContent = "사진을 읽지 못했어";
+      };
+      im.src = url;
+    }
+
+    [camera, file].forEach((inp) => inp && inp.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      loadFile(f);
+      try { e.target.value = ""; } catch {}
+    }));
+
+    el("rot-ccw").addEventListener("click", () => { ed.rotation = (ed.rotation + 270) % 360; renderNow(); });
+    el("rot-cw").addEventListener("click", () => { ed.rotation = (ed.rotation + 90) % 360; renderNow(); });
+    el("crop-reset").addEventListener("click", () => {
+      ["top", "bottom", "left", "right"].forEach((k) => { el("crop-" + k).value = 0; });
+      renderNow();
+    });
+    ["top", "bottom", "left", "right"].forEach((k) => {
+      el("crop-" + k).addEventListener("input", schedule);
+    });
+    modeSel.addEventListener("change", () => {
+      ed.mode = modeSel.value;
+      savePref("c15_" + prefix + "_mode", ed.mode);
+      renderNow();
+    });
+    strength.addEventListener("input", () => {
+      strengthV.textContent = strength.value;
+      savePref("c15_" + prefix + "_strength", strength.value);
+      schedule();
+    });
+
+    ed.setImage = (img) => { ed.source = img; ed.rotation = 0; renderNow(); };
+    ed.render = renderNow;
+    ed.hasPhoto = () => Boolean(ed.source && ed.labelCanvas);
+    ed.geminiPayload = () => {
+      if (!ed.processedCanvas) return null;
+      const url = ed.processedCanvas.toDataURL("image/png");
+      return { base64: url.slice(url.indexOf(",") + 1), mime: "image/png" };
+    };
+    ed.cropPct = cropPct;
+    return ed;
+  }
+
+  const aiEditor = initScanEditor("ai", {
+    defaultMode: "document",
+    tab: "ai",
+    onChange: () => { if (activeTab === "ai") renderAiLabel(); }
+  });
+  const imageEditor = initScanEditor("img", {
+    defaultMode: "document",
+    tab: "image",
+    onChange: () => { if (activeTab === "image") renderImageLabel(); }
+  });
+
+  /* ==================== 라벨 그리기 ==================== */
+  /** 제목 + 본문 + 힌트 (AI 재조판·직접 쓰기 공용) */
+  function composeTextLabel(opts) {
+    const title = String(opts.title || "").trim();
+    const body = String(opts.body || "").trim();
+    const hint = String(opts.hint || "").trim();
+    const fsize = opts.fsize || 18;
+    const pad = 12;
+    const maxW = WIDTH - pad * 2;
+
+    const bodyFont = `600 ${fsize}px Pretendard, sans-serif`;
+    const titleFont = `800 ${Math.min(fsize + 3, 26)}px Pretendard, sans-serif`;
+    const hintFsize = Math.max(13, fsize - 2);
+    const hintFont = `500 ${hintFsize}px Pretendard, sans-serif`;
+    const lineH = Math.round(fsize * 1.45);
+    const hintLineH = Math.round(hintFsize * 1.5);
+
+    const bodyLines = body ? wrapLines(body, maxW, bodyFont) : [];
+    const hintLines = hint ? wrapLines(hint, maxW, hintFont) : [];
+
+    let h = pad * 2 + bodyLines.length * lineH;
+    if (title) h += Math.round(fsize * 1.3) + 14;
+    if (hintLines.length) h += 18 + 14 + hintLines.length * hintLineH;
+    h = Math.max(h, 96);
+
     canvas.width = WIDTH;
     canvas.height = h;
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, WIDTH, h);
-    ctx.drawImage(uploadedImg, 0, 0, WIDTH, h);
-    if ($("#img-mode").value === "dither") floydSteinberg();
-    else thresholdCanvas(parseInt($("#img-thresh").value, 10));
-    $("#dim-pill").textContent = `${canvas.width} × ${canvas.height} px`;
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+
+    let y = pad;
+    if (title) {
+      ctx.font = titleFont;
+      ctx.fillText(title, pad, y);
+      y += Math.round(fsize * 1.3);
+      dashedLine(pad, y, WIDTH - pad);
+      y += 12;
+    }
+    ctx.font = bodyFont;
+    for (const ln of bodyLines) {
+      ctx.fillText(ln, pad, y);
+      y += lineH;
+    }
+    if (hintLines.length) {
+      y += 8;
+      dashedLine(pad, y, WIDTH - pad);
+      y += 12;
+      ctx.font = "800 11px Pretendard, sans-serif";
+      ctx.fillText("힌트", pad, y);
+      y += 14;
+      ctx.font = hintFont;
+      for (const ln of hintLines) {
+        ctx.fillText(ln, pad, y);
+        y += hintLineH;
+      }
+    }
+    thresholdCanvas(150);
+    canvasPrintable = true;
+    updateDim();
   }
 
-  function renderActive() {
-    if (activeTab === "presets") renderPreset();
-    else if (activeTab === "text") renderTextLabel();
-    else renderUploaded();
+  /** 스캔 사진 + 아래에 힌트 (도형·그래프용) */
+  function composeOverlayLabel(scanCanvas, hint, title) {
+    const pad = 12;
+    const titleH = title ? 26 : 0;
+    const hintFsize = 15;
+    const hintLineH = 22;
+    const maxW = WIDTH - pad * 2;
+    const hintLines = hint ? wrapLines(hint, maxW, `500 ${hintFsize}px Pretendard, sans-serif`) : [];
+    const hintBlockH = hintLines.length ? 20 + 14 + hintLines.length * hintLineH + pad : 0;
+
+    const h = Math.max(60, titleH + scanCanvas.height + hintBlockH);
+    canvas.width = WIDTH;
+    canvas.height = h;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, WIDTH, h);
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+
+    if (title) {
+      ctx.font = "800 16px Pretendard, sans-serif";
+      ctx.fillText(title, pad, 6);
+    }
+    ctx.drawImage(scanCanvas, 0, titleH, WIDTH, scanCanvas.height);
+
+    if (hintLines.length) {
+      let y = titleH + scanCanvas.height;
+      dashedLine(pad, y + 6, WIDTH - pad);
+      y += 14;
+      ctx.fillStyle = "#000";
+      ctx.font = "800 11px Pretendard, sans-serif";
+      ctx.fillText("힌트", pad, y);
+      y += 14;
+      ctx.font = `500 ${hintFsize}px Pretendard, sans-serif`;
+      for (const ln of hintLines) {
+        ctx.fillText(ln, pad, y);
+        y += hintLineH;
+      }
+    }
+    thresholdCanvas(150);
+    canvasPrintable = true;
+    updateDim();
   }
 
-  $("#txt-title").addEventListener("input", renderTextLabel);
-  $("#txt-body").addEventListener("input", renderTextLabel);
+  let aiMode = "reformat";
+
+  function renderAiLabel() {
+    const title = $("#ai-title").value.trim();
+    const problem = $("#ai-problem").value.trim();
+    const wantHint = $("#ai-hint-on").checked;
+    const hint = wantHint ? $("#ai-hint").value.trim() : "";
+
+    if (aiMode === "overlay") {
+      if (aiEditor.hasPhoto()) composeOverlayLabel(aiEditor.labelCanvas, hint, title);
+      else if (hint) composeTextLabel({ title, body: "", hint, fsize: 17 });
+      else drawEmptyForTab("ai");
+      return;
+    }
+    if (!problem && !hint) { drawEmptyForTab("ai"); return; }
+    composeTextLabel({ title, body: problem, hint, fsize: 17 });
+  }
+
+  function renderImageLabel() {
+    if (!imageEditor.hasPhoto()) { drawEmptyForTab("image"); return; }
+    const lab = imageEditor.labelCanvas;
+    canvas.width = WIDTH;
+    canvas.height = lab.height;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, WIDTH, canvas.height);
+    ctx.drawImage(lab, 0, 0);
+    canvasPrintable = true;
+    updateDim();
+  }
+
+  /* ---------- 직접 쓰기 · QR ---------- */
+  let textMode = "write";
+
+  function renderWriteLabel() {
+    const title = $("#txt-title").value.trim();
+    const body = $("#txt-body").value;
+    if (!title && !body.trim()) { drawEmptyForTab("text"); return; }
+    composeTextLabel({ title, body, hint: "", fsize: parseInt($("#txt-fsize").value, 10) });
+  }
+
+  function renderQrLabel() {
+    const content = $("#qr-content").value;
+    const title = $("#qr-title").value.trim();
+    const titlePos = $("#qr-title-pos").value;
+    const sizeMode = $("#qr-size").value;
+    if (!content.trim()) {
+      $("#qr-info").textContent = "내용을 넣으면 QR이 만들어져";
+      drawEmptyForTab("text");
+      return;
+    }
+    let qr;
+    try {
+      qr = QR.encode(content, { ecc: "M" });
+    } catch (err) {
+      $("#qr-info").textContent = "QR을 만들지 못했어";
+      drawCanvasMessage("QR 내용이 너무 길어.\n짧은 주소나 글자로 줄여 줘.");
+      return;
+    }
+    const quiet = 4;
+    const n = qr.size + quiet * 2;
+    const pad = 12;
+    const titleH = title ? 28 : 0;
+    const maxScale = Math.floor((WIDTH - pad * 2) / n);
+    let scale = sizeMode === "large" ? maxScale : Math.min(5, maxScale);
+    if (scale < 2) scale = Math.max(1, maxScale);
+    const side = n * scale;
+
+    canvas.width = WIDTH;
+    canvas.height = pad * 2 + titleH + side;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+
+    const drawTitle = (y) => {
+      if (!title) return;
+      ctx.font = "800 17px Pretendard, sans-serif";
+      const lines = wrapLines(title, WIDTH - pad * 2, ctx.font).slice(0, 2);
+      lines.forEach((ln, i) => {
+        const tw = ctx.measureText(ln).width;
+        ctx.fillText(ln, Math.round((WIDTH - tw) / 2), y + i * 20);
+      });
+    };
+
+    const qrY = pad + (title && titlePos === "top" ? titleH : 0);
+    if (title && titlePos === "top") drawTitle(pad);
+    if (title && titlePos === "bottom") drawTitle(pad + side);
+
+    const x0 = Math.round((WIDTH - side) / 2);
+    for (let y = 0; y < qr.size; y++) {
+      for (let x = 0; x < qr.size; x++) {
+        if (!qr.modules[y * qr.size + x]) continue;
+        ctx.fillRect(x0 + (x + quiet) * scale, qrY + (y + quiet) * scale, scale, scale);
+      }
+    }
+    $("#qr-info").textContent = `버전 ${qr.version} · ${qr.size}×${qr.size} · 모듈 ${scale}px`;
+    canvasPrintable = true;
+    updateDim();
+  }
+
+  function renderTextTab() {
+    if (textMode === "qr") renderQrLabel();
+    else renderWriteLabel();
+  }
+
+  /* ---------- 이전 인쇄 ---------- */
+  function fmtTs(ts) {
+    try {
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    } catch { return ""; }
+  }
+
+  function renderHistoryList() {
+    const box = $("#history-list");
+    const items = HIST.list(storage);
+    box.innerHTML = "";
+    const emptyEl = $("#history-empty");
+    if (emptyEl) emptyEl.hidden = items.length > 0;
+    items.forEach((item) => {
+      const card = document.createElement("div");
+      card.className = "hist-item" + (item.id === historySelected ? " selected" : "");
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+
+      const thumb = document.createElement("img");
+      thumb.className = "hist-thumb";
+      thumb.src = item.png;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+
+      const meta = document.createElement("div");
+      meta.className = "hist-meta";
+      const t = document.createElement("div");
+      t.className = "hist-title";
+      t.textContent = item.title;
+      const sub = document.createElement("div");
+      sub.className = "hist-sub";
+      sub.textContent = `${fmtTs(item.ts)} · ${item.w}×${item.h}px`;
+      const btns = document.createElement("div");
+      btns.className = "hist-btns";
+
+      const bPrint = document.createElement("button");
+      bPrint.className = "btn btn-primary";
+      bPrint.type = "button";
+      bPrint.textContent = "다시 인쇄";
+      bPrint.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        await showHistoryItem(item, true);
+      });
+
+      const bPng = document.createElement("button");
+      bPng.className = "btn";
+      bPng.type = "button";
+      bPng.textContent = "PNG";
+      bPng.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const a = document.createElement("a");
+        a.download = `c15_${(item.title || "label").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 24)}_${item.ts}.png`;
+        a.href = item.png;
+        a.click();
+      });
+
+      const bDel = document.createElement("button");
+      bDel.className = "btn";
+      bDel.type = "button";
+      bDel.textContent = "삭제";
+      bDel.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (!window.confirm("이 인쇄 기록을 지울까?")) return;
+        HIST.remove(storage, item.id);
+        if (historySelected === item.id) historySelected = null;
+        renderHistoryList();
+        const next = HIST.list(storage)[0];
+        if (next) showHistoryItem(next);
+        else drawEmptyForTab("history");
+      });
+
+      btns.append(bPrint, bPng, bDel);
+      meta.append(t, sub, btns);
+      card.append(thumb, meta);
+      card.addEventListener("click", () => showHistoryItem(item));
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); showHistoryItem(item); }
+      });
+      box.append(card);
+    });
+  }
+
+  async function showHistoryItem(item, printAfter) {
+    historySelected = item.id;
+    renderHistoryList();
+    try {
+      const im = await loadImage(item.png);
+      canvas.width = WIDTH;
+      canvas.height = im.height;
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, WIDTH, canvas.height);
+      ctx.drawImage(im, 0, 0, WIDTH, im.height);
+      canvasPrintable = true;
+      updateDim();
+    } catch {
+      drawCanvasMessage("이 기록의 이미지를 불러오지 못했어.");
+      return;
+    }
+    if (printAfter) $("#btn-print").click();
+  }
+
+  function currentLabelTitle() {
+    if (activeTab === "ai") {
+      return HIST.titleFrom([$("#ai-title").value, $("#ai-problem").value, $("#ai-hint").value], "AI 라벨");
+    }
+    if (activeTab === "image") {
+      return HIST.titleFrom([imageEditor.fileName], "이미지 라벨");
+    }
+    if (activeTab === "text") {
+      if (textMode === "qr") return HIST.titleFrom([$("#qr-title").value, $("#qr-content").value], "QR 라벨");
+      return HIST.titleFrom([$("#txt-title").value, $("#txt-body").value], "텍스트 라벨");
+    }
+    return "라벨";
+  }
+
+  function saveHistoryEntry() {
+    if (!canvasPrintable) return null;
+    try {
+      const png = canvas.toDataURL("image/png");
+      const r = HIST.add(storage, {
+        title: currentLabelTitle(),
+        png,
+        w: canvas.width,
+        h: canvas.height,
+        tab: activeTab
+      });
+      if (activeTab === "history") renderHistoryList();
+      return r.entry;
+    } catch (e) {
+      console.warn("이전 인쇄 저장 실패:", e);
+      return null;
+    }
+  }
+
+  /* ---------- 탭 ---------- */
+  const RENDER = {
+    ai: renderAiLabel,
+    image: renderImageLabel,
+    text: renderTextTab,
+    history: () => {
+      historySelected = null;
+      const items = HIST.list(storage);
+      renderHistoryList();
+      if (items.length) showHistoryItem(items[0]);
+      else drawEmptyForTab("history");
+    }
+  };
+
+  function setTab(tab) {
+    activeTab = tab;
+    $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + tab));
+    (RENDER[tab] || renderAiLabel)();
+  }
+
+  $$(".tab").forEach((btn) => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+
+  /* ---------- AI 탭 입력 ---------- */
+  $("#ai-mode-seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-aimode]");
+    if (!b) return;
+    aiMode = b.dataset.aimode;
+    $$("#ai-mode-seg button").forEach((x) => x.classList.toggle("on", x === b));
+    $("#ai-problem-field").hidden = aiMode === "overlay";
+    renderAiLabel();
+  });
+
+  ["#ai-problem", "#ai-hint", "#ai-title"].forEach((sel) => {
+    $(sel).addEventListener("input", () => { if (activeTab === "ai") renderAiLabel(); });
+  });
+  $("#ai-hint-on").addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
+
+  /* ---------- Gemini 키/모델 ---------- */
+  const GKEY = "c15_gemini_key";
+  const GMODEL = "c15_gemini_model";
+
+  function geminiKey() { return String(loadPref(GKEY, "") || "").trim(); }
+
+  function refreshKeyStatus() {
+    const k = geminiKey();
+    const st = $("#ai-key-status");
+    st.textContent = k
+      ? `저장됨 · 끝 4자리 ${k.slice(-4)} · 이 기기에만`
+      : "아직 키 없음 — AI Studio에서 무료로 발급";
+    $("#ai-key-save").textContent = k ? "키 바꾸기" : "키 저장";
+    $("#ai-key-delete").hidden = !k;
+  }
+
+  $("#ai-key-save").addEventListener("click", () => {
+    const v = $("#ai-key-input").value.trim();
+    if (v.length < 20) {
+      $("#ai-key-status").textContent = "키가 너무 짧아. AI Studio에서 받은 키 전체를 붙여 넣어 줘.";
+      return;
+    }
+    savePref(GKEY, v);
+    $("#ai-key-input").value = "";
+    refreshKeyStatus();
+    $("#ai-gen-status").className = "gen-status show ok";
+    $("#ai-gen-status").textContent = "키를 이 브라우저에만 저장했어. 이제 문제 정리를 눌러 봐.";
+  });
+
+  $("#ai-key-delete").addEventListener("click", () => {
+    delPref(GKEY);
+    $("#ai-key-input").value = "";
+    refreshKeyStatus();
+    $("#ai-gen-status").className = "gen-status show";
+    $("#ai-gen-status").textContent = "저장한 키를 지웠어.";
+  });
+
+  const savedModel = loadPref(GMODEL, GEM.DEFAULT_MODEL);
+  if ([...$("#ai-model").options].some((o) => o.value === savedModel)) $("#ai-model").value = savedModel;
+  $("#ai-model").addEventListener("change", (e) => savePref(GMODEL, e.target.value));
+  refreshKeyStatus();
+
+  function setGenStatus(text, kind) {
+    const el = $("#ai-gen-status");
+    el.textContent = text;
+    el.className = "gen-status show" + (kind ? " " + kind : "");
+  }
+
+  const btnGenerate = $("#ai-generate");
+  btnGenerate.addEventListener("click", async () => {
+    if (btnGenerate.disabled) return;
+    if (!aiEditor.hasPhoto()) {
+      setGenStatus("먼저 문제집 사진을 찍거나 올려 줘. (1단계)", "err");
+      return;
+    }
+    const key = geminiKey();
+    if (!key) {
+      $("#ai-keys").open = true;
+      $("#ai-key-input").focus();
+      setGenStatus("Gemini API 키를 먼저 저장해 줘. 위 'Gemini API 키 설정'을 열고 AI Studio 무료 키를 붙여 넣으면 돼.", "err");
+      return;
+    }
+    const payload = aiEditor.geminiPayload();
+    if (!payload) {
+      setGenStatus("보정한 사진이 아직 없어. 사진을 다시 올려 줘.", "err");
+      return;
+    }
+    const hintOnly = aiMode === "overlay";
+    const prompt = GEM.buildPrompt({ hintOnly, includeHint: $("#ai-hint-on").checked });
+    btnGenerate.disabled = true;
+    const old = btnGenerate.textContent;
+    btnGenerate.textContent = "제미나이가 읽는 중…";
+    setGenStatus(hintOnly ? "사진을 보고 짧은 힌트를 만드는 중… (5~15초)" : "사진에서 인쇄된 문제만 읽는 중… (5~15초)");
+
+    try {
+      const r = await GEM.requestWithFallback({
+        apiKey: key,
+        model: $("#ai-model").value,
+        prompt,
+        imageBase64: payload.base64,
+        mime: payload.mime,
+        fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
+      });
+      if (hintOnly) {
+        if (r.hint) $("#ai-hint").value = r.hint;
+        else if (r.problem) $("#ai-hint").value = r.problem;
+      } else {
+        if (r.problem) $("#ai-problem").value = r.problem;
+        if ($("#ai-hint-on").checked) $("#ai-hint").value = r.hint || "";
+      }
+      renderAiLabel();
+      const note = r.parsed ? "" : " · JSON이 아니라 글 그대로 넣었어. 다듬어서 써.";
+      setGenStatus(`정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${note}`, r.parsed ? "ok" : "");
+    } catch (e) {
+      setGenStatus(e && e.message ? e.message : String(e), "err");
+    } finally {
+      btnGenerate.disabled = false;
+      btnGenerate.textContent = old;
+    }
+  });
+
+  /* ---------- 직접 쓰기 입력 ---------- */
+  $("#text-mode-seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tmode]");
+    if (!b) return;
+    textMode = b.dataset.tmode;
+    $$("#text-mode-seg button").forEach((x) => x.classList.toggle("on", x === b));
+    $("#tmode-write").hidden = textMode !== "write";
+    $("#tmode-qr").hidden = textMode !== "qr";
+    if (activeTab === "text") renderTextTab();
+  });
+
+  $("#txt-title").addEventListener("input", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
+  $("#txt-body").addEventListener("input", () => { if (activeTab === "text" && textMode === "write") renderWriteLabel(); });
   $("#txt-fsize").addEventListener("input", (e) => {
     $("#lbl-fsize").textContent = e.target.value + "px";
     savePref("c15_fsize", e.target.value);
-    renderTextLabel();
+    if (activeTab === "text" && textMode === "write") renderWriteLabel();
   });
-  $("#img-mode").addEventListener("change", (e) => { savePref("c15_img_mode", e.target.value); renderUploaded(); });
-  $("#img-thresh").addEventListener("input", (e) => {
-    $("#lbl-thresh").textContent = e.target.value;
-    savePref("c15_img_thresh", e.target.value);
-    renderUploaded();
-  });
-  $("#file-in").addEventListener("change", (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const url = URL.createObjectURL(f);
-    const im = new Image();
-    im.onload = () => { uploadedImg = im; URL.revokeObjectURL(url); renderUploaded(); };
-    im.src = url;
+  ["#qr-content", "#qr-title", "#qr-title-pos", "#qr-size"].forEach((sel) => {
+    $(sel).addEventListener("input", () => { if (activeTab === "text" && textMode === "qr") renderQrLabel(); });
+    $(sel).addEventListener("change", () => { if (activeTab === "text" && textMode === "qr") renderQrLabel(); });
   });
 
-  // Save 384px PNG
+  /* ---------- 저장 ---------- */
+  function stampName() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  }
+
   $("#btn-save").addEventListener("click", () => {
-    if (activeTab === "text" && textCanvasEmpty) {
-      setStatus("내용을 먼저 입력해 줘", "");
-      return;
-    }
+    if (!canvasPrintable) { setStatus("먼저 라벨을 만들어 줘", ""); return; }
     const a = document.createElement("a");
-    a.download = `c15_label_${Date.now()}.png`;
+    a.download = `c15_label_${stampName()}.png`;
     a.href = canvas.toDataURL("image/png");
     a.click();
   });
 
-  // ==================== BLE 인쇄 엔진 (Cat / MXW01 / LuckPrinter) ====================
-  // 프로토콜 패킷 생성·파싱은 protocol.js(C15Proto) 담당, 여기서는 연결·전송·로그만 다룬다.
+  /* ==================== BLE 인쇄 엔진 (Cat / MXW01 / LuckPrinter) ==================== */
   const P = window.C15Proto || null;
-  const ROW_DELAY_MS = 15; // brief: 한 줄(56B 패킷) 보내고 15ms
-  // MXW01 은 긴 용지를 밀어 넣을 때 프린터 버퍼가 작아서 15ms 간격이면 넘친다.
-  // 공개 구현 실측(15ms breaks / 20ms works / 25ms safe)대로 120B 묶음 + 25ms 간격(=4.8KB/s)으로 보낸다.
+  const ROW_DELAY_MS = 15;
   const MXW01_CHUNK_DELAY_MS = 25;
-  // 긴 용지는 전송 자체가 30초 가까이 걸리므로 완료 보고(0xAA)는 넉넉히 기다린다.
   const MXW01_COMPLETE_TIMEOUT_MS = 8000;
   const KNOWN_SERVICES = [0xae30, 0xaf30, 0xff00, 0xae3a, 0xffe0, 0xffe5, 0x18f0, 0x1800, 0x1801, 0x180a, 0x180f];
   const PROTO_LABEL = {
@@ -1062,49 +1582,26 @@
   };
 
   const ble = {
-    device: null,
-    server: null,
-    chars: {},
-    notifyChars: [],
-    catWrite: null,
-    mxData: null,
-    ffWrite: null,
-    anyWrite: null,
-    protocol: "auto",
-    detected: "cat",
-    notifyCount: 0,
-    rxBuf: new Uint8Array(0),
-    paused: false,
-    pauseWaiters: [],
-    mxComplete: false,
-    mxSending: false,   // 래스터 전송 중인지 (전송 중 0xAA = 조기 완료 의심)
-    mxScan: new Uint8Array(0), // 22 21 AA 를 프레임 해석과 별개로 찾기 위한 2바이트 꼬리
+    device: null, server: null, chars: {}, notifyChars: [],
+    catWrite: null, mxData: null, ffWrite: null, anyWrite: null,
+    protocol: "auto", detected: "cat", notifyCount: 0,
+    rxBuf: new Uint8Array(0), paused: false, pauseWaiters: [],
+    mxComplete: false, mxSending: false, mxScan: new Uint8Array(0),
     lastStatus: null
   };
 
-  let writeChar = null; // 지금 프로토콜의 제어(쓰기) 특성
-  let dataChar = null;  // MXW01 래스터용 (AE03)
+  let writeChar = null;
+  let dataChar = null;
   let printing = false;
 
-  // 저장해 둔 프로토콜 선택 복원 (auto / cat / mxw01 / luck)
   {
     const saved = loadPref("c15_protocol", "auto");
     const sel = $("#opt-protocol");
     if ([...sel.options].some((o) => o.value === saved)) sel.value = saved;
   }
 
-  // ---------- 진단 기록 ----------
-  // 화면에는 큰 로그창을 두지 않고, 마지막 상태·응답만 조용히 모아 둔다.
-  // 사용자가 '진단 코드 복사'를 누르면 이 기록이 C15D1.<base64url> 한 줄로 압축된다.
   const logLines = [];
-  const diag = {
-    services: [],    // 발견한 GATT 서비스 (축약 UUID)
-    chars: [],       // 발견한 특성 (서비스·특성·속성)
-    rx: [],          // 프린터 알림 hex — 최근 5건만
-    lastPrint: null,
-    lastCheck: null,
-    lastError: null
-  };
+  const diag = { services: [], chars: [], rx: [], lastPrint: null, lastCheck: null, lastError: null };
 
   function nowSec() {
     const d = new Date();
@@ -1117,16 +1614,11 @@
   function logHex(tag, bytes) { logLine(`${tag} · ${bytes.length}B · ${P.hex(bytes, 64)}`); }
   function errText(e) { if (!e) return "알 수 없는 오류"; return (e.name ? e.name + ": " : "") + (e.message || String(e)); }
   function shortUuid(uuid) { return String(uuid || "").slice(4, 8).toUpperCase() || "-"; }
-  // 16비트 표준 UUID 는 4자리로, 사용자 정의 128비트는 전체로 남긴다(축약 목록)
   function uuidShort(uuid) {
     const s = String(uuid || "").toLowerCase();
     const m = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(s);
     return m ? m[1].toUpperCase() : (s || "-");
   }
-
-  // ---------- 진단 코드 (C15D1.<base64url>) ----------
-  // payload(JSON) → deflate-raw → base64url. 압축이 안 되는 브라우저면 무압축(c:"n").
-  // 받은 코드는 Python zlib.decompress(bytes, -15) 로 그대로 풀린다.
   function b64url(bytes) {
     let bin = "";
     for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -1192,7 +1684,7 @@
       const body = diagCode.slice(DIAG_PREFIX.length);
       chip.textContent = DIAG_PREFIX + (body.length > 10 ? body.slice(0, 10) + "…" : body);
       chip.title = `진단 코드 ${diagCode.length}자 · 눌러서 복사`;
-    } catch { /* 코드 생성 실패는 화면에 알리지 않는다 */ }
+    } catch { /* 무시 */ }
   }
   async function copyText(text) {
     if (!text) throw new Error("빈 문자열");
@@ -1220,7 +1712,6 @@
       btn.textContent = "복사됨";
     } catch {
       btn.textContent = "복사 실패";
-      // 클립보드가 막힌 브라우저에서는 코드를 화면에 띄워 직접 복사하게 한다
       if (diagCode) window.prompt("아래 코드를 길게 눌러 직접 복사해 줘", diagCode);
     }
     setTimeout(() => { btn.textContent = old; }, 1600);
@@ -1234,17 +1725,13 @@
     else if (c) el.textContent = `마지막 확인 ${c.t} · ${c.proto} · 응답 ${c.rx}건`;
     else el.textContent = "아직 기록 없음 · 연결하면 여기에 남아";
   }
-  // 진단용(화면에는 안 보임): 콘솔에서 C15D1 코드를 바로 받아볼 때 쓴다.
   window.__c15DiagCode = () => buildDiagCode();
   $("#btn-copy-diag").addEventListener("click", copyDiag);
   $("#diag-chip").addEventListener("click", copyDiag);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  if (!P) {
-    logLine("프로토콜 모듈(protocol.js)을 못 불러왔어. 새로고침한 뒤 다시 시도해 줘.");
-  } else {
-    logLine(`C15 인쇄 엔진 준비 · proto ${P.PROTO_VERSION}`);
-  }
+  if (!P) logLine("프로토콜 모듈(protocol.js)을 못 불러왔어. 새로고침한 뒤 다시 시도해 줘.");
+  else logLine(`C15 인쇄 엔진 준비 · proto ${P.PROTO_VERSION}`);
 
   function setStatus(txt, state) {
     $("#ble-status").textContent = txt;
@@ -1257,7 +1744,6 @@
     if (msg) $("#prog-msg").textContent = msg;
   }
 
-  // ---------- 프로토콜 선택 ----------
   function resolveProtocol() {
     const manual = $("#opt-protocol").value || "auto";
     ble.protocol = manual;
@@ -1286,27 +1772,17 @@
     return writeChar;
   }
 
-  // ---------- 알림(프린터 → 앱) ----------
-  /** `22 21 <cmd>` 가 바이트 어딘가에 있는지 (프레임 파싱이 놓친 완료 보고 구제용) */
   function hasMxReport(buf, cmd) {
     for (let i = 0; i + 2 < buf.length; i++) {
       if (buf[i] === 0x22 && buf[i + 1] === 0x21 && buf[i + 2] === cmd) return true;
     }
     return false;
   }
-
-  /**
-   * MXW01 완료 보고(0xAA) 인식.
-   * 프린터 응답은 끝바이트가 0x00 이라 parseFrames 가 놓칠 때가 있어(실측
-   * `22 21 AA 00 03 00 FC F5 7C 00`) 프레임 해석과 별개로 raw 바이트도 본다.
-   * 래스터를 아직 보내는 중에 0xAA 가 오면 프린터가 버퍼를 비우고 먼저 끝냈다는 뜻이다.
-   */
   function markMxComplete(how) {
     if (ble.mxComplete) return;
     ble.mxComplete = true;
     if (ble.mxSending) logLine(`⚠ 전송 중 0xAA 완료 보고(${how}) — 프린터가 먼저 끝냈다고 함(버퍼 넘침 의심)`);
   }
-
   function onNotify(ev) {
     const ch = ev.target;
     const v = ch && ch.value;
@@ -1318,7 +1794,6 @@
     const merged = new Uint8Array(ble.rxBuf.length + bytes.length);
     merged.set(ble.rxBuf, 0);
     merged.set(bytes, ble.rxBuf.length);
-    // 알림이 22 21 / AA 경계에서 갈라져도 놓치지 않도록 앞 알림 꼬리 2바이트를 붙여 본다
     const scanBuf = new Uint8Array(ble.mxScan.length + bytes.length);
     scanBuf.set(ble.mxScan, 0);
     scanBuf.set(bytes, ble.mxScan.length);
@@ -1378,7 +1853,6 @@
     });
   }
 
-  // ---------- 쓰기 ----------
   function canWriteNoResp(ch) {
     return Boolean(ch && ch.properties && ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === "function");
   }
@@ -1391,7 +1865,6 @@
       else if (typeof ch.writeValueWithResponse === "function") await ch.writeValueWithResponse(buf);
       else await ch.writeValue(buf);
     } catch (e) {
-      // MTU 가 작으면 한 프레임이 한 번에 안 들어갈 수 있다 → 잘게 나눠도 프린터는 바이트 스트림으로 받는다
       if (bytes.length <= 20) throw e;
       logLine(`⚠ ${bytes.length}B 쓰기 실패(${errText(e)}) → 20B 씩 나눠 재시도`);
       for (let i = 0; i < bytes.length; i += 20) {
@@ -1404,7 +1877,6 @@
     }
   }
 
-  // ---------- 이미지 → A2 행 ----------
   function buildRows() {
     const w = canvas.width, h = canvas.height;
     const imgData = ctx.getImageData(0, 0, w, h).data;
@@ -1416,7 +1888,7 @@
         for (let bit = 0; bit < 8; bit++) {
           const x = bx * 8 + bit;
           const p = (y * w + x) * 4;
-          if (imgData[p] < 128) byteVal |= (1 << bit); // LSB = 왼쪽 픽셀
+          if (imgData[p] < 128) byteVal |= (1 << bit);
         }
         row[bx] = byteVal;
       }
@@ -1425,7 +1897,6 @@
     return rows;
   }
 
-  // ---------- 잡 실행 ----------
   async function runCatJob(rows, energy, feedMode) {
     const job = P.buildCatJob({ lines: rows, energy, feedMode, blankRows: 128, rowDelayMs: ROW_DELAY_MS });
     logLine(`▶ Cat 잡: ${job.rows}행 · ${job.feedMode === "cmd" ? "A1 급지" : `빈 줄 ${job.blankRows}개`} · 에너지 ${energy} · 속도 ${job.speed}`);
@@ -1451,7 +1922,6 @@
   }
 
   async function runMxw01Job(rows, energy) {
-    // 열전사지에서 획이 번지지 않도록 낮춘 값 (예전 70/93/120 → 52/68/88)
     const intensity = ({ 9000: 52, 14000: 68, 19000: 88 })[energy] || 68;
     const job = P.buildMxw01Job({ lines: rows, intensity, feedRows: 80, minRows: 90 });
     ble.mxComplete = false;
@@ -1518,7 +1988,6 @@
     setProgress(1, "전송 완료");
   }
 
-  // ---------- 연결 ----------
   let listenerDev = null;
   function onDisconnected() {
     writeChar = null; dataChar = null; ble.server = null; ble.notifyChars = [];
@@ -1701,8 +2170,8 @@
 
   $("#btn-print").addEventListener("click", async () => {
     if (printing || !P) return;
-    if (activeTab === "text" && textCanvasEmpty) {
-      setStatus("내용을 먼저 입력해 줘", "");
+    if (!canvasPrintable) {
+      setStatus("먼저 라벨을 만들어 줘", "");
       return;
     }
     if (!ble.server || !ble.server.connected || !writeChar) {
@@ -1713,6 +2182,9 @@
     $("#btn-print").disabled = true;
     $("#prog-wrap").classList.add("show");
     setStatus("인쇄 데이터 전송 중...", "busy");
+
+    // 인쇄 직전에 이전 인쇄 기록에 남긴다 (이전 인쇄 탭에서 다시 뽑을 수 있게)
+    if (activeTab !== "history") saveHistoryEntry();
 
     const proto = resolveProtocol();
     selectChars(proto);
@@ -1748,16 +2220,9 @@
         setStatus(`연결됨: ${ble.device?.name || "C15 프린터"}`, "on");
       }
       diag.lastPrint = {
-        t: nowSec(),
-        proto,
-        px: `${canvas.width}x${canvas.height}`,
-        rows: rows.length,
-        energy,
-        feed: feedMode,
-        rx: got,
-        status: ble.lastStatus,
-        noPaper: Boolean(noPaper),
-        ms: Date.now() - t0
+        t: nowSec(), proto, px: `${canvas.width}x${canvas.height}`, rows: rows.length,
+        energy, feed: feedMode, rx: got, status: ble.lastStatus,
+        noPaper: Boolean(noPaper), ms: Date.now() - t0
       };
     } catch (err) {
       $("#prog-msg").textContent = "전송 오류: " + errText(err);
@@ -1772,10 +2237,8 @@
     }
   });
 
-  // ==================== PWA: 서비스 워커 + 설치 ====================
+  /* ==================== PWA: 서비스 워커 + 설치 ==================== */
   if ("serviceWorker" in navigator) {
-    // 새 서비스 워커가 제어를 넘겨받으면 한 번만 부드럽게 새 버전으로 다시 연다.
-    // (설치된 PWA가 예전 protocol.js를 물고 있어 인쇄 방향이 안 고쳐지는 문제 방지)
     let swReloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (swReloaded) return;
@@ -1784,7 +2247,6 @@
     });
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((reg) => {
-        // 새 버전이 준비되면 바로 활성화해서 라벨 갱신이 바로 반영되게 한다
         reg.addEventListener("updatefound", () => {
           const nw = reg.installing;
           if (!nw) return;
@@ -1794,7 +2256,6 @@
             }
           });
         });
-        // 다음 방문 때 업데이트를 한 번 더 확인
         reg.update().catch(() => {});
       }).catch((err) => console.warn("서비스 워커 등록 실패:", err));
     });
@@ -1823,21 +2284,13 @@
     if (installRow) installRow.hidden = true;
   });
 
-  // ==================== 시작 ====================
+  /* ==================== 시작 ==================== */
   (async () => {
     const verEl = $("#app-version");
     if (verEl) verEl.textContent = "v" + APP_VERSION;
     const engEl = $("#engine-version");
-    if (engEl) {
-      engEl.textContent = "엔진 " + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
-    }
-    await loadLabels();
-    const saved = loadPref("c15_preset", "");
-    const valid = (id) => labels.some((l) => l.id === id);
-    const start = valid(saved) ? saved
-      : (saved === "ALL" && labels.length > 1) ? "ALL"
-      : labels[0].id;
-    selectPreset(start);
+    if (engEl) engEl.textContent = "엔진 " + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
+    setTab("ai");
     updateProtoBadge();
     renderDiagLast();
     refreshDiagCode();

@@ -1,6 +1,6 @@
 # C15 라벨 프린터
 
-Mertouch **C15** 블루투스 열전사 프린터(58mm / 384도트)로 오답 라벨을 바로 뽑는 웹앱입니다.
+Mertouch **C15** 블루투스 열전사 프린터(58mm / 384도트)로 문제·힌트 라벨과 QR 라벨을 바로 뽑는 웹앱입니다.
 GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 
 - 앱: <https://junhojay0102.github.io/c15-printer/>
@@ -21,14 +21,20 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 
 ## 기능
 
-- **오답 라벨**: `labels.json`에 정의된 프리셋 라벨을 골라 미리보기 후 인쇄
-- **전체 이어 뽑기**: 모든 라벨을 점선 구분선과 함께 한 번에 출력
-- **직접 쓰기**: 제목·본문을 입력하면 384px 폭에 맞춰 자동 줄바꿈 + 이진화
-- **이미지**: 사진·캡처를 384px 흑백으로 변환(문서용 이진화 / 사진용 디더링)
+- **AI로 만들기** (기본 첫 화면): 문제집 사진을 찍어 90° 회전·자르기·스캔 보정한 뒤,
+  Gemini Flash(`gemini-2.5-flash-lite` 기본)로 인쇄된 문제 본문만 추리고 1~2줄 힌트를 만들어 384px 라벨로 인쇄
+  - 보정 프리셋: 문서 스캔(그림자 제거) / 원본·부드러운 디더링 / 필기 약하게 지우기(강한 대비)
+  - Gemini API 키는 앱 안 접이식 설정에서 입력하고 **브라우저 localStorage 에만** 저장(파일·저장소에 없음)
+  - 출력 전에 추출된 문제·힌트를 직접 고칠 수 있고, `문제 재조판` / `사진 + 힌트` 두 모드
+- **이미지**: 사진·캡처를 회전·자르기·보정(문서/디더링/필기 지우기)해 384px 흑백으로 인쇄
+- **직접 쓰기**: 제목·본문을 384px 폭에 자동 줄바꿈 + 이진화, 같은 탭 안에서 **QR 코드 라벨** 모드
+  (주소/글자 → 오프라인 내장 QR 생성, 제목 위/아래·크기 보통/크게)
+- **이전 인쇄**: 인쇄할 때마다 미리보기·제목·시각을 `localStorage`에 최근 20건 순환 저장,
+  카드를 눌러 미리보기 / **다시 인쇄** / **PNG 저장** / 삭제
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.2`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.3`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -59,7 +65,11 @@ MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 **왼쪽(`byte 0
 
 ```bash
 python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
+python3 tools/test_features.py       # QR 생성·스캔 보정·Gemini 파싱·이전 인쇄·버전/탭 구성 (quickjs)
 ```
+
+`test_features.py` 는 `qrcode` 가 있으면 QR 행렬을 표준 구현과 통째로 대조하고(버전 1~40 · ECC 4종 · 마스크 8종),
+`opencv-python-headless` 가 있으면 만든 QR을 실제로 스캔해 글자가 돌아오는지까지 확인한다(없으면 건너뜀).
 
 ## MXW01 전송 속도 (긴 용지 버퍼 넘침)
 
@@ -95,46 +105,29 @@ python3 tools/test_mxw01_raster.py   # 래스터 방향·묶음 크기·응답 �
 MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서 번져 인접 획과 겹쳐 보여
 52/68/88 로 낮췄다. 흐리면 **진하게**로 한 단계 올리면 된다.
 
-## 새 라벨 추가하기
+## 저장된 오답 라벨 프리셋 (은퇴)
 
-1. 폭 **384px**, 1-bit(흑백) PNG를 `assets/`에 추가합니다.
-2. `labels.json`의 `labels` 배열에 항목을 넣고, **파일 맨 위 `version` 값을 하나 올립니다**
-   (이미지 주소에 `?v=<version>` 이 붙어 브라우저·서비스 워커 캐시를 건너뜁니다).
-
-```json
-{ "id": "label_6", "title": "6. 새 라벨 제목", "file": "assets/label_6.png",
-  "width": 384, "height": 464, "description": "384×464px · 1-bit 고선명" }
-```
-
-3. `main` 에 커밋하고 `git push origin main && git push origin main:gh-pages` 로 배포합니다.
-   서비스 워커가 `index.html`·`protocol.js`·`labels.json` 을 `no-store` 로 받고, 새 워커가
-   활성화되면(`controllerchange`) 앱이 스스로 한 번 새로고침하므로 캐시를 지울 필요가 없습니다.
-
-> **라벨 이미지는 손으로 그리지 않고 `tools/make_labels.py` 로 만든다.** 384px 네이티브,
-> 좌우 여백 12px(본문 폭 360px), 1-bit(안티앨리어싱 없음), 제목 23px·본문 19px.
-> 문항 텍스트는 이 스크립트의 `LABELS` 데이터에 있으니 문구를 고칠 때는 여기를 고치고 다시 돌린다.
->
-> ```bash
-> python3 tools/make_labels.py          # assets/label_1~5.png 재생성 + 높이 출력
-> python3 tools/make_labels.py --check  # 저장 없이 폭 초과만 확인
-> ```
->
-> 높이가 바뀌면 `labels.json` 의 `height` 값도 같이 맞춘다.
-
-배열 순서가 화면 표시 순서이자 "전체 이어 뽑기" 순서입니다.
+`v2026.12.13.3` 부터 앱은 **AI로 만들기 · 이미지 · 직접 쓰기 · 이전 인쇄** 4개 흐름만 씁니다.
+예전 `공수1 오답` 프리셋(`labels.json` · `assets/label_1~5.png`)은 저장소에는 남아 있지만
+앱 화면에는 나오지 않고 fetch 하지도 않습니다(서비스 워커 프리캐시에서도 제외).
+같은 용도는 **이전 인쇄** 탭(최근 20건)이 대신합니다.
 
 ## 파일 구성
 
 | 파일 | 역할 |
 | --- | --- |
 | `index.html` | 앱 화면 + 연결·전송 + 진단 코드 생성 (모든 경로 상대경로, 버전은 `APP_VERSION`) |
+| `qr.js` | QR 코드 생성기 (바이트 모드 · 버전 1~40 · ECC L/M/Q/H · DOM 없음) |
+| `scan.js` | 사진 스캔 보정 (90° 회전 · % 자르기 · 적응형 이진화/디더링 · 384px 변환) |
+| `gemini.js` | Gemini Flash REST 호출 (프롬프트 · JSON 파싱 · 한국어 오류 · 모델 폴백) |
+| `history.js` | 이전 인쇄 기록 (localStorage 최근 20건 · 용량 초과 시 오래된 것부터 폐기) |
 | `tools/decode_diag.py` | 앱에서 복사한 `C15D1.` 진단 코드를 JSON으로 푸는 스크립트 |
 | `tools/test_mxw01_raster.py` | MXW01 래스터 방향(좌우 반전) 단위 테스트 — QuickJS로 `protocol.js`를 그대로 불러 검증 |
+| `tools/test_features.py` | QR·스캔 보정·Gemini 파싱·이전 인쇄·버전/탭 구성 테스트 (qrcode/OpenCV 있으면 대조·실스캔까지) |
 | `protocol.js` | 프린터 패킷 생성·파싱 (Cat 0x5178 / MXW01 0x2221 / LuckPrinter FF00) |
-| `labels.json` | 프리셋 라벨 목록 (앱이 fetch, 실패 시 내장 목록 사용) |
+| `labels.json` · `assets/label_*.png` | 예전 오답 프리셋 (앱에서는 이제 쓰지 않음, 기록용으로만 남김) |
 | `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |
 | `sw.js` | 서비스 워커 (HTML/JS/JSON 은 `no-store` 네트워크 우선 + 캐시 폴백) |
-| `assets/label_*.png` | 라벨 이미지 |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 |
 | `tools/make_icons.py` | 아이콘 재생성 스크립트 (Pillow) |
 | `tools/make_labels.py` | 라벨 5장 생성기 (384px 네이티브 · 1-bit · 문항 텍스트 포함) |
