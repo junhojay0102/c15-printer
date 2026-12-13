@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  const PROTO_VERSION = "2026-12-13.1";
+  const PROTO_VERSION = "2026-12-13.2";
 
   /* ---------- CRC-8 (poly 0x07, init 0x00) — 두 계열 공통 ---------- */
   const CRC8_TABLE = new Uint8Array(256);
@@ -200,7 +200,11 @@
     const intensity = o.intensity == null ? 0x5d : o.intensity;
     const feedRows = Math.max(0, Math.round(o.feedRows == null ? 80 : o.feedRows));
     const minRows = Math.max(0, Math.round(o.minRows == null ? 90 : o.minRows));
-    const chunkSize = o.chunkSize == null ? 240 : o.chunkSize; // 48B × 5줄
+    // 긴 용지(2764px = 569묶음)에서 240B/15ms(16KB/s)로 밀면 프린터 버퍼가 넘쳐
+    // 0xAE 를 40번 넘게 보내고 일찍 0xAA 를 반환하며 뒷부분이 유실된다(2026-12-13 진단).
+    // 공개 MXW01 구현 실측(JoshBothell/MXW01-ThermalPrinterDriver "15ms breaks, 20ms works,
+    // 25ms safe", meowprint chunk_size=120·pacing=25ms)에 맞춰 120B(=48B × 2.5줄) 로 낮춘다.
+    const chunkSize = o.chunkSize == null ? 120 : o.chunkSize;
     const blank = new Uint8Array(ROW_BYTES);
 
     for (let i = 0; i < feedRows; i++) lines.push(blank);
@@ -286,6 +290,12 @@
    * 쌓인 바이트에서 완전한 프레임만 뽑아낸다.
    * 남은 조각(rest)은 다음 알림과 이어 붙여 다시 파싱한다.
    * 프레임 경계는 BLE write 경계와 무관하므로 이렇게 모아서 처리해야 한다.
+   *
+   * MXW01(AE02) 응답은 끝바이트가 0xFF 가 아니라 0x00 으로 끝나는 경우가 있다.
+   *   실측(2026-12-13 진단): `22 21 AA 00 03 00 FC F5 7C 00`, `22 21 AD 00 01 00 00 00`
+   *   → 0xFF 가 없으면 끝바이트를 뺀 7+len 길이로 한 번 더 시도한다.
+   *     이때 CRC 자리가 0x00 이거나 CRC 가 실제로 맞으면 받아들인다(둘 다 확인된 형태).
+   *     Cat(0x5178) 응답은 지금까지 항상 0xFF 로 끝나므로 이 완화는 MXW01 에만 적용한다.
    */
   function parseFrames(buffer) {
     const frames = [];
@@ -296,14 +306,23 @@
       if (!isCat && !isMx) { i++; continue; }
       if (i + 6 > buffer.length) break;
       const len = buffer[i + 4] | (buffer[i + 5] << 8);
-      const total = 8 + len;
-      if (i + total > buffer.length) break;
-      if (buffer[i + 7 + len] !== 0xff) { i++; continue; } // 깨진 프레임 → 다음 헤더부터
+      const crcAt = i + 6 + len;              // payload 뒤 CRC 자리
+      if (crcAt >= buffer.length) break;       // payload·CRC 가 아직 다 안 왔다
+      const hasNext = crcAt + 1 < buffer.length;
+      let total = 0;
+      if (hasNext && buffer[crcAt + 1] === 0xff) {
+        total = 8 + len;                      // 표준: payload + CRC + FF
+      } else if (isMx && (buffer[crcAt] === 0x00 || buffer[crcAt] === crc8(buffer.slice(i + 6, crcAt)))) {
+        total = 7 + len;                      // MXW01: 끝 FF 없이 CRC(0x00)로 끝남
+      } else if (!hasNext) {
+        break;                                // 다음 바이트(끝 FF)를 기다린다
+      }
+      if (!total) { i++; continue; }           // 깨진 프레임 → 다음 헤더부터
       frames.push({
         family: isCat ? "cat" : "mxw01",
         cmd: buffer[i + 2],
         dir: buffer[i + 3],
-        payload: buffer.slice(i + 6, i + 6 + len),
+        payload: buffer.slice(i + 6, crcAt),
         raw: buffer.slice(i, i + total)
       });
       i += total;

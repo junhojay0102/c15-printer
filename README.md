@@ -28,7 +28,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **384px 저장**: PNG로 내려받아 Fun Print 같은 앱에서 출력
 - **Web Bluetooth**: `0x51 0x78`(Cat/FunPrint, C15=MX08) · `0x22 0x21`(MXW01) · `FF00`(LuckPrinter) 중에서
   자동 감지해 전송 (Chrome + HTTPS에서만 동작, iOS 사파리·인앱 웹뷰 미지원)
-- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.1`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v2026.12.13.2`(+ 엔진 버전)가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -59,6 +59,27 @@ MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 **왼쪽(`byte 0
 
 ```bash
 python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
+```
+
+## MXW01 전송 속도 (긴 용지 버퍼 넘침)
+
+`384×2764px` 전체 연속용지처럼 긴 라벨은 데이터가 `136KB` 남짓이다. 예전엔 `240B` 씩 `15ms` 간격
+(약 16KB/s)으로 밀어 넣어서 프린터 버퍼가 넘쳤고, `0xAE` 흐름제어가 쏟아지다 `569묶음` 중 `461`에서
+조기 `0xAA` 가 오며 뒷부분이 잘렸다.
+
+`v2026.12.13.2` 부터는 `120B` 씩 `25ms` 간격(약 4.8KB/s)으로 보낸다. 공개 MXW01 구현 실측
+(JoshBothell/MXW01-ThermalPrinterDriver — "15ms breaks, 20ms works, 25ms safe",
+meowprint — `chunk_size=120`·`pacing=25ms`)과 맞춘 값이다. 2764px 한 장이면 약 30초 걸린다.
+
+- `index.html` `MXW01_CHUNK_DELAY_MS = 25`, `protocol.js` `buildMxw01Job` 기본 `chunkSize = 120`
+- 완료 보고(`0xAA`) 대기 타임아웃 `1500ms → 8000ms` (긴 용지는 전송 자체가 길어서)
+
+MXW01(`AE02`) 응답은 끝바이트가 `0xFF` 가 아니라 `0x00` 인 경우가 있어(실측
+`22 21 AA 00 03 00 FC F5 7C 00`) `parseFrames()` 가 `7+len`(끝바이트 생략) 로도 한 번 더 읽고,
+`index.html` 은 raw 바이트에서 `22 21 AA` 를 직접 찾아 완료로 인정한다.
+
+```bash
+python3 tools/test_mxw01_raster.py   # 래스터 방향·묶음 크기·응답 파싱·Cat/Luck 무변경 검증
 ```
 
 ## 인쇄 농도 (열전사 번짐)

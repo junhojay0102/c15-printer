@@ -621,7 +621,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v2026.12.13.1</span>
+      <span class="ver-text" id="app-version">v2026.12.13.2</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -631,10 +631,10 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=2026.12.13.1"></script>
+<script src="./protocol.js?v=2026.12.13.2"></script>
 <script>
 (() => {
-  const APP_VERSION = "2026.12.13.1";
+  const APP_VERSION = "2026.12.13.2";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1049,6 +1049,11 @@
   // 프로토콜 패킷 생성·파싱은 protocol.js(C15Proto) 담당, 여기서는 연결·전송·로그만 다룬다.
   const P = window.C15Proto || null;
   const ROW_DELAY_MS = 15; // brief: 한 줄(56B 패킷) 보내고 15ms
+  // MXW01 은 긴 용지를 밀어 넣을 때 프린터 버퍼가 작아서 15ms 간격이면 넘친다.
+  // 공개 구현 실측(15ms breaks / 20ms works / 25ms safe)대로 120B 묶음 + 25ms 간격(=4.8KB/s)으로 보낸다.
+  const MXW01_CHUNK_DELAY_MS = 25;
+  // 긴 용지는 전송 자체가 30초 가까이 걸리므로 완료 보고(0xAA)는 넉넉히 기다린다.
+  const MXW01_COMPLETE_TIMEOUT_MS = 8000;
   const KNOWN_SERVICES = [0xae30, 0xaf30, 0xff00, 0xae3a, 0xffe0, 0xffe5, 0x18f0, 0x1800, 0x1801, 0x180a, 0x180f];
   const PROTO_LABEL = {
     cat: "Cat / FunPrint (0x5178)",
@@ -1072,6 +1077,8 @@
     paused: false,
     pauseWaiters: [],
     mxComplete: false,
+    mxSending: false,   // 래스터 전송 중인지 (전송 중 0xAA = 조기 완료 의심)
+    mxScan: new Uint8Array(0), // 22 21 AA 를 프레임 해석과 별개로 찾기 위한 2바이트 꼬리
     lastStatus: null
   };
 
@@ -1280,6 +1287,26 @@
   }
 
   // ---------- 알림(프린터 → 앱) ----------
+  /** `22 21 <cmd>` 가 바이트 어딘가에 있는지 (프레임 파싱이 놓친 완료 보고 구제용) */
+  function hasMxReport(buf, cmd) {
+    for (let i = 0; i + 2 < buf.length; i++) {
+      if (buf[i] === 0x22 && buf[i + 1] === 0x21 && buf[i + 2] === cmd) return true;
+    }
+    return false;
+  }
+
+  /**
+   * MXW01 완료 보고(0xAA) 인식.
+   * 프린터 응답은 끝바이트가 0x00 이라 parseFrames 가 놓칠 때가 있어(실측
+   * `22 21 AA 00 03 00 FC F5 7C 00`) 프레임 해석과 별개로 raw 바이트도 본다.
+   * 래스터를 아직 보내는 중에 0xAA 가 오면 프린터가 버퍼를 비우고 먼저 끝냈다는 뜻이다.
+   */
+  function markMxComplete(how) {
+    if (ble.mxComplete) return;
+    ble.mxComplete = true;
+    if (ble.mxSending) logLine(`⚠ 전송 중 0xAA 완료 보고(${how}) — 프린터가 먼저 끝냈다고 함(버퍼 넘침 의심)`);
+  }
+
   function onNotify(ev) {
     const ch = ev.target;
     const v = ch && ch.value;
@@ -1291,25 +1318,35 @@
     const merged = new Uint8Array(ble.rxBuf.length + bytes.length);
     merged.set(ble.rxBuf, 0);
     merged.set(bytes, ble.rxBuf.length);
+    // 알림이 22 21 / AA 경계에서 갈라져도 놓치지 않도록 앞 알림 꼬리 2바이트를 붙여 본다
+    const scanBuf = new Uint8Array(ble.mxScan.length + bytes.length);
+    scanBuf.set(ble.mxScan, 0);
+    scanBuf.set(bytes, ble.mxScan.length);
+    ble.mxScan = scanBuf.slice(Math.max(0, scanBuf.length - 2));
     const parsed = P.parseFrames(merged);
     ble.rxBuf = parsed.rest;
     if (ble.rxBuf.length > 256) {
       logLine(`◀ 해석 못 한 바이트 ${ble.rxBuf.length}B: ${P.hex(ble.rxBuf, 32)}`);
       ble.rxBuf = new Uint8Array(0);
     }
+    const parsedComplete = parsed.frames.some((f) => f.family === "mxw01" && f.cmd === 0xaa);
     if (!parsed.frames.length) {
       logLine(`◀ ${shortUuid(ch.uuid)} ${bytes.length}B ${P.hex(bytes, 40)} (프레임 아님)`);
-      return;
-    }
-    for (const f of parsed.frames) {
-      if (f.family === "cat" && f.cmd === 0xae && f.payload.length) {
-        const flag = f.payload[0];
-        if (flag & 0x10) ble.paused = true;
-        else { ble.paused = false; releasePauseWaiters(); }
+    } else {
+      for (const f of parsed.frames) {
+        if (f.family === "cat" && f.cmd === 0xae && f.payload.length) {
+          const flag = f.payload[0];
+          if (flag & 0x10) ble.paused = true;
+          else { ble.paused = false; releasePauseWaiters(); }
+        }
+        if (f.family === "mxw01" && f.cmd === 0xaa) markMxComplete("frame");
+        if (f.family === "cat" && f.cmd === 0xa3 && f.payload.length) ble.lastStatus = f.payload[0];
+        logLine("◀ " + P.describeFrame(f));
       }
-      if (f.family === "mxw01" && f.cmd === 0xaa) ble.mxComplete = true;
-      if (f.family === "cat" && f.cmd === 0xa3 && f.payload.length) ble.lastStatus = f.payload[0];
-      logLine("◀ " + P.describeFrame(f));
+    }
+    if (!parsedComplete && hasMxReport(scanBuf, 0xaa)) {
+      logLine("◀ 22 21 AA … 완료 보고로 인정(끝바이트 0x00)");
+      markMxComplete("raw");
     }
   }
 
@@ -1418,7 +1455,12 @@
     const intensity = ({ 9000: 52, 14000: 68, 19000: 88 })[energy] || 68;
     const job = P.buildMxw01Job({ lines: rows, intensity, feedRows: 80, minRows: 90 });
     ble.mxComplete = false;
+    ble.mxScan = new Uint8Array(0);
+    const totalBytes = job.rasterChunks.reduce((n, c) => n + c.length, 0);
+    const chunkBytes = job.rasterChunks.length ? job.rasterChunks[0].length : 120;
+    const rate = (chunkBytes / MXW01_CHUNK_DELAY_MS * 1000 / 1024).toFixed(1);
     logLine(`▶ MXW01 잡: ${job.totalRows}행(빈 줄 포함) · 농도 ${intensity} · 데이터 ${shortUuid((dataChar || writeChar).uuid)}`);
+    logLine(`  전송 ${totalBytes}B → ${job.rasterChunks.length}묶음 × ${chunkBytes}B / ${MXW01_CHUNK_DELAY_MS}ms (≈${rate}KB/s)`);
     for (const step of job.init) {
       await writeBytes(writeChar, step.bytes, true);
       logHex(`▶ ${step.name}`, step.bytes);
@@ -1428,19 +1470,27 @@
     logHex(`▶ ${job.printRequest.name}`, job.printRequest.bytes);
     await sleep(300);
     const total = job.rasterChunks.length;
-    for (let i = 0; i < total; i++) {
-      await writeBytes(dataChar || writeChar, job.rasterChunks[i], true);
-      if (i === 0 || i % 20 === 0 || i === total - 1) {
-        setProgress((i + 1) / total, `래스터 ${i + 1}/${total} 묶음`);
-        logLine(`  래스터 ${i + 1}/${total} 묶음 (${job.rasterChunks[i].length}B)`);
+    ble.mxSending = true;
+    try {
+      for (let i = 0; i < total; i++) {
+        await writeBytes(dataChar || writeChar, job.rasterChunks[i], true);
+        if (i === 0 || i % 20 === 0 || i === total - 1) {
+          setProgress((i + 1) / total, `래스터 ${i + 1}/${total} 묶음`);
+          logLine(`  래스터 ${i + 1}/${total} 묶음 (${job.rasterChunks[i].length}B)`);
+        }
+        await sleep(MXW01_CHUNK_DELAY_MS);
       }
-      await sleep(ROW_DELAY_MS);
+    } finally {
+      ble.mxSending = false;
     }
     await writeBytes(writeChar, job.flush.bytes, true);
     logHex(`▶ ${job.flush.name}`, job.flush.bytes);
-    const done = await waitFor(() => ble.mxComplete, 1500);
+    const tWait = Date.now();
+    const done = await waitFor(() => ble.mxComplete, MXW01_COMPLETE_TIMEOUT_MS);
     setProgress(1, done ? "프린터 완료 보고(0xAA) 받음" : "전송 완료 · 완료 보고 없음");
-    logLine(done ? "◀ 0xAA 인쇄 완료 보고 확인" : "⚠ 0xAA 완료 보고 없음");
+    logLine(done
+      ? `◀ 0xAA 인쇄 완료 보고 확인 (${Date.now() - tWait}ms 기다림)`
+      : `⚠ ${MXW01_COMPLETE_TIMEOUT_MS}ms 안에 0xAA 완료 보고 없음`);
   }
 
   async function runLuckJob(rows, energy) {

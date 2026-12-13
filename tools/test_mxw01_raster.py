@@ -62,7 +62,7 @@ def run_cases(ctx, lines_px, label):
   __out.length = 0;
 
   // 0) 버전
-  check("PROTO_VERSION = 2026-12-13.1", P.PROTO_VERSION === "2026-12-13.1", P.PROTO_VERSION);
+  check("PROTO_VERSION = 2026-12-13.2", P.PROTO_VERSION === "2026-12-13.2", P.PROTO_VERSION);
 
   // 1) 왼쪽 끝 한 픽셀 x=0 → raster[0] = 0x01 (byte 0, bit0)
   const left = new Uint8Array(48); left[0] = 0x01;
@@ -146,6 +146,43 @@ def run_cases(ctx, lines_px, label):
   let blankOk = true;
   for (let i = 48; i < job2.totalRows * 48; i++) if (flat2[i] !== 0) blankOk = false;
   check("빈 패딩 행은 전부 0", blankOk);
+
+  // 8-1) 기본 전송 묶음은 120B (긴 용지에서 프린터 버퍼가 넘치지 않게) — 569행 = 27312B
+  const many = [];
+  for (let i = 0; i < 569; i++) many.push(new Uint8Array(48));
+  const job3 = P.buildMxw01Job({ lines: many, feedRows: 0, minRows: 0 });
+  const sizes = job3.rasterChunks.map((c) => c.length);
+  const maxChunk = Math.max.apply(null, sizes);
+  const sumChunk = sizes.reduce((a, b) => a + b, 0);
+  check("기본 묶음 = 120B", maxChunk === 120, sizes.length + "묶음 · 최대 " + maxChunk + "B");
+  check("569행(27312B) → 228묶음, 합 = 27312B", job3.rasterChunks.length === 228 && sumChunk === 27312,
+    job3.rasterChunks.length + "묶음 · 합 " + sumChunk + "B · 마지막 " + sizes[sizes.length - 1] + "B");
+
+  // 8-2) 프린터 응답 파싱 — MXW01 은 끝바이트가 0x00 (실측 로그 그대로)
+  const fA = new Uint8Array([0x22, 0x21, 0xaa, 0x00, 0x03, 0x00, 0xfc, 0xf5, 0x7c, 0x00]);
+  const pA = P.parseFrames(fA);
+  check("0xAA 응답(끝 0x00) 프레임 인식", pA.frames.length === 1 && pA.frames[0].family === "mxw01" &&
+    pA.frames[0].cmd === 0xaa && pA.frames[0].payload.length === 3 && pA.rest.length === 0,
+    pA.frames.length + "프레임 · rest " + pA.rest.length + "B");
+  const fB = new Uint8Array([0x22, 0x21, 0xad, 0x00, 0x01, 0x00, 0x00, 0x00]);
+  const pB = P.parseFrames(fB);
+  check("0xAD 응답(끝 0x00) 프레임 인식", pB.frames.length === 1 && pB.frames[0].cmd === 0xad && pB.rest.length === 0,
+    pB.frames.length + "프레임 · rest " + pB.rest.length + "B");
+  const both = new Uint8Array(fA.length + fB.length);
+  both.set(fA, 0); both.set(fB, fA.length);
+  const pBoth = P.parseFrames(both);
+  check("끝 0x00 프레임 두 개 연속 인식", pBoth.frames.length === 2 && pBoth.rest.length === 0,
+    pBoth.frames.length + "프레임 · rest " + pBoth.rest.length + "B");
+
+  // 8-3) Cat 표준 프레임(끝 0xFF)은 그대로, 잘려 온 프레임은 다음 알림을 기다린다
+  const catState = P.Cat.state();
+  const pCat = P.parseFrames(catState);
+  check("Cat 응답(끝 0xFF) 그대로 인식", pCat.frames.length === 1 && pCat.frames[0].family === "cat" && pCat.frames[0].cmd === 0xa3,
+    pCat.frames.length + "프레임");
+  const cut = catState.slice(0, catState.length - 1); // 끝 FF 만 빠진 상태
+  const pCut = P.parseFrames(cut);
+  check("잘린 Cat 프레임은 버리지 않고 보류", pCut.frames.length === 0 && pCut.rest.length === cut.length,
+    pCut.frames.length + "프레임 · 보류 " + pCut.rest.length + "B");
 
   // 9) Cat 쪽은 그대로(행 바이트 무변환) — 건드리지 않았는지 확인
   const catJob = P.buildCatJob({ lines: [left], feedMode: "cmd" });
