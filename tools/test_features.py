@@ -753,6 +753,11 @@ JS_TESTS = r"""
   check("분수 겹침 없음(분자 아래 = 선 위)", numOp.y + Math.round(frPx * 0.26) <= bar.y && bar.y + bar.h <= denOp.y - Math.round(frPx * 0.8),
     (numOp.y + Math.round(frPx * 0.26)) + " ≤ " + bar.y + " · " + (bar.y + bar.h) + " ≤ " + (denOp.y - Math.round(frPx * 0.8)));
   check("분수 줄높이 > 일반 줄높이", Lfr.asc + Lfr.desc > 17 * 1.45, (Lfr.asc + Lfr.desc).toFixed(1) + " > " + (17 * 1.45).toFixed(1));
+  var Lgap = M.layout(M.parseLine("(1)/(2)x"), { fsize: 17 });
+  var barG = barOf(Lgap), afterX = null;
+  for (var oi6 = 0; oi6 < Lgap.ops.length; oi6++) if (Lgap.ops[oi6].k === "text" && Lgap.ops[oi6].text === "x") afterX = Lgap.ops[oi6];
+  check("분수 앞뒤 2px 여백", barG.x >= 2 && afterX && afterX.x >= barG.x + barG.w + 2,
+    [barG.x, barG.x + barG.w, afterX && afterX.x].join("/"));
   var Lsmall = M.layout(M.parseLine("\\frac{1}{2}"), { fsize: 12 });
   check("작은 본문에서도 분수 13px", pxOf(firstSeg2(Lsmall.ops, "text")) >= 13 && barOf(Lsmall).h === 2, pxOf(firstSeg2(Lsmall.ops, "text")) + "px");
   function firstSeg2(ops, k) { for (var fi = 0; fi < ops.length; fi++) if (ops[fi].k === k) return ops[fi]; return null; }

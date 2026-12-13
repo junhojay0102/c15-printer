@@ -253,16 +253,18 @@
         const num = layoutSegs(seg.num || [], pfs, partO, depth + 1);
         const den = layoutSegs(seg.den || [], pfs, partO, depth + 1);
         const barH = o.barThickness;
-        const w = Math.max(num.width, den.width) + 2;
+        const side = 2;                                  // 분수 좌우 여백(앞뒤 글자와 붙지 않게)
+        const inner = Math.max(num.width, den.width);
+        const w = inner + side * 2;
         const axis = -Math.round(fs * o.axis);
         const gap = Math.max(2, Math.round(fs * o.gap));
         const barY = axis - Math.round(barH / 2);
         const numBase = Math.round(barY - gap - num.desc);
         const denBase = Math.round(barY + barH + gap + den.asc);
-        const dxNum = x + Math.round((w - num.width) / 2);
-        const dxDen = x + Math.round((w - den.width) / 2);
+        const dxNum = x + side + Math.round((inner - num.width) / 2);
+        const dxDen = x + side + Math.round((inner - den.width) / 2);
         for (const op of num.ops) ops.push(shift(op, dxNum, numBase));
-        ops.push({ k: "bar", x: x, y: barY, w: w, h: barH });
+        ops.push({ k: "bar", x: x + side, y: barY, w: inner, h: barH });
         for (const op of den.ops) ops.push(shift(op, dxDen, denBase));
         asc = Math.max(asc, -numBase + num.asc);
         desc = Math.max(desc, denBase + den.desc);
