@@ -320,7 +320,10 @@
     padding: 0 12px;
     margin-bottom: 10px;
   }
-  .key-panel summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 10px 0; color: var(--muted); }
+  .key-panel summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 10px 0 10px 17px; color: var(--muted); position: relative; list-style: none; }
+  .key-panel summary::-webkit-details-marker { display: none; }
+  .key-panel summary::before { content: "▸"; position: absolute; left: 1px; top: 9px; font-size: 11px; color: var(--muted); }
+  .key-panel[open] summary::before { content: "▾"; }
   .key-panel[open] summary { color: var(--text); }
   .key-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
   .key-status { font-size: 11.5px; color: var(--muted); }
