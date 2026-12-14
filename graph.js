@@ -514,8 +514,7 @@
     for (const poly of d.polygons) for (const p of poly.points) take(p[0]);
     if (!isFinite(lo) || !isFinite(hi)) return [-5, 5];
     if (hi - lo < LIMITS.minSpan) { lo -= 1; hi += 1; }
-    const pad = (hi - lo) * 0.12;
-    return [lo - pad, hi + pad];
+    return [lo, hi];
   }
 
   /** y 값만 모아 [최소, 최대] (패딩 없음) */
