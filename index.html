@@ -3805,12 +3805,33 @@ compose : 구성하다"></textarea>
    * 주소에 demo=graph 를 붙였을 때만 동작하고 평소 화면에는 영향이 없다. */
   function runDemoFromQuery() {
     try {
-      if (!/[?&]demo=graph\b/.test(location.search)) return;
+      const q = location.search || "";
+      const wantGraph = /[?&]demo=graph\b/.test(q);
+      const wantGeo = /[?&]demo=geometry\b/.test(q);
+      if (!wantGraph && !wantGeo) return;
+      $("#ai-hint-on").checked = true;
+      $("#ai-cutline").checked = true;
+      if (wantGeo) {
+        $("#ai-title").value = "도형 문제";
+        $("#ai-problem").value = "오른쪽 그림의 직각삼각형 ABC에서\n빗변 AC의 길이를 구하시오.";
+        $("#ai-hint").value = "피타고라스 정리";
+        setAiDiagram({
+          type: "geometry",
+          polygons: [{ points: [[0, 0], [4, 0], [0, 3]], label: "" }],
+          points: [{ x: 0, y: 0, label: "A" }, { x: 4, y: 0, label: "B" }, { x: 0, y: 3, label: "C" }],
+          segments: [{ x1: 4, y1: 0, x2: 0, y2: 3 }],
+          labels: [{ x: 2, y: 0.25, text: "4" }, { x: -0.35, y: 1.5, text: "3" }],
+          showGrid: false,
+          showAxes: false
+        });
+        aiFigureMode = "ai";
+        updateFigureToggle();
+        renderAiLabel();
+        return;
+      }
       $("#ai-title").value = "이차함수 그래프";
       $("#ai-problem").value = "이차함수 y=x^2-4의 그래프가\nx축과 만나는 두 점 A, B의\n좌표를 구하시오.";
       $("#ai-hint").value = "y=0을 대입";
-      $("#ai-hint-on").checked = true;
-      $("#ai-cutline").checked = true;
       setAiDiagram({
         type: "graph",
         xRange: [-4, 4],
