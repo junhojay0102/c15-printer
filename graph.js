@@ -24,8 +24,15 @@
  *    polygons: [{ points: [[x,y],...], label, close }],
  *    labels: [{ x, y, text }],
  *    showGrid: true, showAxes: true,
+ *    showTicks: false,                      // 축 눈금선·눈금 숫자(정답 스포일러 방지)
  *    sourceBox: { x, y, w, h }               // 원본 사진에서 그림 부분(0~1, 왼쪽 위 기준)
  *  }
+ *
+ *  눈금 숫자(showTicks)
+ *  - 기본값은 false. showAxes 가 켜져 있어도 눈금선·숫자를 찍지 않는다.
+ *  - 절편·꼭짓점 좌표를 구하는 문제에서 눈금 숫자가 곧 정답이 되기 때문이다.
+ *  - 원본 문제 그림에 눈금이 인쇄된 경우에만 AI 가 showTicks: true 로 켠다.
+ *  - 점(points)·글씨(labels)로 지정한 라벨(A, B, y=x^2-4 등)은 그대로 그린다.
  */
 (function (root) {
   "use strict";
@@ -336,6 +343,9 @@
       labels: [],
       showGrid: bool(src.showGrid != null ? src.showGrid : src.grid, true),
       showAxes: bool(src.showAxes != null ? src.showAxes : src.axes, true),
+      /* 눈금 숫자는 원본에 인쇄된 경우에만. 기본은 꺼서 정답을 스포하지 않는다 */
+      showTicks: bool(src.showTicks != null ? src.showTicks
+        : (src.showTickLabels != null ? src.showTickLabels : src.ticks), false),
       sourceBox: null,
       meta: {}
     };
@@ -591,33 +601,36 @@
       }
     }
 
-    /* --- 축 + 눈금 숫자 --- */
+    /* --- 축 + (원본에 눈금이 있을 때만) 눈금 숫자 --- */
     const ax = px(Math.max(x0, Math.min(x1, 0)));   // y축 위치
     const ay = py(Math.max(y0, Math.min(y1, 0)));   // x축 위치
     if (d.showAxes) {
       push({ k: "arrow", x0: inset, y0: ay, x1: width - inset, y1: ay, w: STYLE.axis });     // x축
       push({ k: "arrow", x0: ax, y0: height - inset, x1: ax, y1: inset, w: STYLE.axis });    // y축
       const tick = 3;
-      for (let x = Math.ceil(x0 / gridStep) * gridStep; x <= x1 + 1e-9; x += gridStep) {
-        if (Math.abs(x) < 1e-9) continue;
-        const gx = px(x);
-        if (gx < inset + 2 || gx > clipX - 2) continue;
-        push({ k: "line", x0: gx, y0: ay - tick, x1: gx, y1: ay + tick, w: STYLE.tick });
-        push({
-          k: "text", x: gx, y: Math.min(clipY - 2, ay + tick + 2), text: fmtTick(x),
-          font: fontStr(STYLE.labelSmall, 600), align: "center", baseline: "top"
-        });
-      }
-      for (let y = Math.ceil(y0 / gridStep) * gridStep; y <= y1 + 1e-9; y += gridStep) {
-        if (Math.abs(y) < 1e-9) continue;
-        const gy = py(y);
-        if (gy < inset + 2 || gy > clipY - 2) continue;
-        push({ k: "line", x0: ax - tick, y0: gy, x1: ax + tick, y1: gy, w: STYLE.tick });
-        const tx = ax - tick - 2;
-        push({
-          k: "text", x: Math.max(inset + 1, tx), y: gy, text: fmtTick(y),
-          font: fontStr(STYLE.labelSmall, 600), align: "right", baseline: "middle"
-        });
+      /* 눈금은 원본 문제 그림에 인쇄돼 있을 때(showTicks)만. 기본은 숫자를 찍지 않는다 */
+      if (d.showTicks) {
+        for (let x = Math.ceil(x0 / gridStep) * gridStep; x <= x1 + 1e-9; x += gridStep) {
+          if (Math.abs(x) < 1e-9) continue;
+          const gx = px(x);
+          if (gx < inset + 2 || gx > clipX - 2) continue;
+          push({ k: "line", x0: gx, y0: ay - tick, x1: gx, y1: ay + tick, w: STYLE.tick });
+          push({
+            k: "text", x: gx, y: Math.min(clipY - 2, ay + tick + 2), text: fmtTick(x),
+            font: fontStr(STYLE.labelSmall, 600), align: "center", baseline: "top"
+          });
+        }
+        for (let y = Math.ceil(y0 / gridStep) * gridStep; y <= y1 + 1e-9; y += gridStep) {
+          if (Math.abs(y) < 1e-9) continue;
+          const gy = py(y);
+          if (gy < inset + 2 || gy > clipY - 2) continue;
+          push({ k: "line", x0: ax - tick, y0: gy, x1: ax + tick, y1: gy, w: STYLE.tick });
+          const tx = ax - tick - 2;
+          push({
+            k: "text", x: Math.max(inset + 1, tx), y: gy, text: fmtTick(y),
+            font: fontStr(STYLE.labelSmall, 600), align: "right", baseline: "middle"
+          });
+        }
       }
       // 원점 O
       if (x0 < 0 && x1 > 0 && y0 < 0 && y1 > 0) {

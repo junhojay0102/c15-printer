@@ -3838,7 +3838,9 @@ compose : 구성하다"></textarea>
         yRange: [-6, 6],
         functions: [{ expr: "x^2-4", label: "y=x^2-4" }],
         points: [{ x: -2, y: 0, label: "A" }, { x: 2, y: 0, label: "B" }],
-        showGrid: true,
+        // 원본 문제 그림처럼 축·원점만. 모눈·눈금 숫자는 답(-2, 2)을 스포하므로 끈다.
+        showGrid: false,
+        showTicks: false,
         showAxes: true
       });
       aiFigureMode = "ai";

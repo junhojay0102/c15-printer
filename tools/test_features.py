@@ -422,6 +422,33 @@ JS_TESTS = r"""
   check("원점(0,0) → 가운데", Math.abs(origin.cx - 180) <= 2 && Math.abs(origin.cy - 160) <= 2, [origin.cx, origin.cy].join(","));
   check("축 굵기 2px", plOg.ops.filter(function (o) { return o.k === "arrow"; })[0].w === 2);
 
+  /* 정답 스포일러 방지: 눈금 숫자는 showTicks 일 때만 찍는다 */
+  var dSpoil = GR.normalize({
+    type: "graph", xRange: [-4, 4], yRange: [-6, 6],
+    functions: [{ expr: "x^2-4", label: "y=x^2-4" }],
+    points: [{ x: -2, y: 0, label: "A" }, { x: 2, y: 0, label: "B" }],
+    showGrid: false, showAxes: true
+  });
+  var plSpoil = GR.plan(dSpoil, { width: 360 });
+  var textsSpoil = plSpoil.ops.filter(function (o) { return o.k === "text"; }).map(function (o) { return o.text; });
+  check("showTicks 기본값 false", dSpoil && dSpoil.showTicks === false, dSpoil && dSpoil.showTicks);
+  check("눈금 숫자 기본 꺼짐(정답 스포일러 방지)",
+    !textsSpoil.some(function (t) { return /^-?\d/.test(String(t)); }), textsSpoil.join("|"));
+  check("눈금 꺼져도 축·원점·x·y 는 그린다",
+    plSpoil.ops.filter(function (o) { return o.k === "arrow"; }).length === 2 &&
+    textsSpoil.indexOf("O") >= 0 && textsSpoil.indexOf("x") >= 0 && textsSpoil.indexOf("y") >= 0, textsSpoil.join("|"));
+  check("점 이름 A·B·식 라벨은 그대로", textsSpoil.indexOf("A") >= 0 && textsSpoil.indexOf("B") >= 0 &&
+    String(textsSpoil.join(" ")).indexOf("y=x²-4") >= 0, textsSpoil.join("|"));
+  check("showGrid:false 면 모눈 점선 없음", !plSpoil.ops.some(function (o) { return o.k === "dotline"; }));
+  var plTickOn = GR.plan(GR.normalize({
+    type: "graph", xRange: [-4, 4], yRange: [-6, 6],
+    functions: [{ expr: "x^2-4" }], showGrid: false, showTicks: true
+  }), { width: 360 });
+  var textsTick = plTickOn.ops.filter(function (o) { return o.k === "text"; }).map(function (o) { return o.text; });
+  check("showTicks:true 일 때만 눈금 숫자", textsTick.indexOf("2") >= 0 && textsTick.indexOf("-2") >= 0, textsTick.join("|"));
+  check("showTickLabels 별칭도 인정", GR.normalize({ type: "graph", functions: [{ expr: "x" }], showTickLabels: true }).showTicks === true &&
+    GR.normalize({ type: "graph", functions: [{ expr: "x" }] }).showTicks === false);
+
   var dGeo = GR.normalize({
     type: "geometry",
     polygons: [{ points: [[0, 0], [4, 0], [0, 3]], label: "ABC" }],
@@ -1255,6 +1282,11 @@ def file_checks(results):
     results.append(("그림 상자(sourceBox) 반영", "sourceBox" in graph_js and "aiDiagram.sourceBox" in html, ""))
     results.append(("그래프 선 굵기 규격", "axis: 2" in graph_js and "curve: 2.5" in graph_js and
                     "guide: 1.5" in graph_js and "label: 13" in graph_js, ""))
+    results.append(("눈금 숫자 기본 꺼짐(showTicks)", "showTicks" in graph_js and "showTickLabels" in graph_js and
+                    "if (d.showTicks)" in graph_js, ""))
+    results.append(("정답 스포일러 금지 프롬프트", "정답 스포일러 절대 금지" in gemini_js and
+                    "showTicks: false" in gemini_js and "사실상 그대로 베껴" in gemini_js, ""))
+    results.append(("demo=graph 모눈·눈금 끔", "showTicks: false" in html and html.count("showTicks") >= 1, ""))
     results.append(("기존 텍스트·영단어·회독·절취선 유지",
                     'id="ai-problem"' in html and 'data-aimode="words"' in html and 'id="ai-rounds"' in html and
                     'id="ai-cutline"' in html, ""))

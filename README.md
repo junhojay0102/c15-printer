@@ -41,6 +41,9 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
     수식은 `eval` 없이 안전한 파서(숫자·x·+ - * / ^·괄호·sin/cos/tan/sqrt/abs/ln/log)로만 계산한다.
     라벨 순서는 **문제 텍스트 → 그래프/도형 → 힌트/절취선**이고, 미리보기 아래
     **'원본 사진 그림으로 바꾸기'**(AI 도형 ↔ 사진의 그림 부분, `sourceBox` 크롭) 버튼으로 한 번에 되돌린다.
+    **정답 스포일러 방지**: AI는 원본 사진 그림을 사실상 그대로 베껴 오는 수준으로만 옮기고(문제를 풀어 계산한 값·좌표를 라벨에 넣지 않음),
+    축 눈금 숫자는 `showTicks`(별칭 `showTickLabels`)가 **켜져 있을 때만** 찍는다. 기본값은 `false`라 원본에 눈금이 없는 문제에서는
+    `showAxes: true`여도 축 화살표·원점 `O`·`x`·`y`만 나오고 `-2`, `2` 같은 절편 숫자는 나오지 않는다(모눈도 `showGrid: false`면 안 그린다).
   - Gemini API 키는 앱 안 접이식 설정에서 입력하고 **브라우저 localStorage 에만** 저장(파일·저장소에 없음)
   - **모델 자동 폴백**: 404(모델 없음)·429(한도)·400/403 의 `no longer available`·`deprecated`·`permission` 등이면
     `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash` → `gemini-flash-latest` 순서로 자동 재시도.
