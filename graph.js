@@ -742,11 +742,16 @@
       for (const s of segs) {
         push({ k: "path", pts: s, w: STYLE.curve, dash: f.style === "dashed" ? [7, 4] : null });
       }
-      if (segmentsLabelPos(segs)) {
-        const pos = segmentsLabelPos(segs);
+      const pos = segmentsLabelPos(segs);
+      if (pos) {
+        // 오른쪽 끝에 붙으면 글자가 잘리므로 그때는 오른쪽 정렬로 안쪽에 쓴다
+        const right = pos[0] > width * 0.55;
         push({
-          k: "text", x: Math.max(inset + 2, Math.min(clipX - 2, pos[0] + 4)), y: Math.max(inset + 2, pos[1] - 4),
-          text: prettyLabel(f.label), font: fontStr(STYLE.label), align: "left", baseline: "bottom"
+          k: "text",
+          x: right ? Math.min(clipX - 2, pos[0] + 4) : Math.max(inset + 2, pos[0] + 4),
+          y: Math.max(inset + 12, Math.min(clipY - 2, pos[1] - 4)),
+          text: prettyLabel(f.label), font: fontStr(STYLE.label),
+          align: right ? "right" : "left", baseline: "bottom"
         });
       }
     }
@@ -756,9 +761,10 @@
       const gx = px(p.x), gy = py(p.y);
       push({ k: "dot", cx: gx, cy: gy, r: STYLE.dot, open: !!p.open });
       if (p.label) {
+        const pright = gx > width * 0.82;   // 오른쪽 가장자리 점 이름도 안쪽으로
         push({
-          k: "text", x: gx + 4, y: gy - 3, text: p.label,
-          font: fontStr(STYLE.label), align: "left", baseline: "bottom"
+          k: "text", x: pright ? gx - 4 : gx + 4, y: Math.max(inset + 12, gy - 3), text: p.label,
+          font: fontStr(STYLE.label), align: pright ? "right" : "left", baseline: "bottom"
         });
       }
     }
