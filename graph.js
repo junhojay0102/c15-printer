@@ -461,7 +461,7 @@
       d.xRange = pair(src.xRange || src.xrange || src.domain, [-5, 5], LIMITS.minSpan);
     } else if (d.type === "geometry") {
       // 도형은 AI 가 범위를 안 줬을 때 실제 좌표에 맞춰 여백만 조금 둔다
-      d.xRange = padRange(autoXExtent(d), 0.06);
+      d.xRange = padRange(autoXExtent(d), 0.08);
     } else {
       d.xRange = [-5, 5];
     }
@@ -759,7 +759,7 @@
       const gx = px(p.x), gy = py(p.y);
       push({ k: "dot", cx: gx, cy: gy, r: STYLE.dot, open: !!p.open });
       if (p.label) {
-        const pright = gx > width * 0.82;   // 오른쪽 가장자리 점 이름도 안쪽으로
+        const pright = gx > width - 18;   // 오른쪽 끝에 붙은 점 이름만 안쪽으로
         push({
           k: "text", x: pright ? gx - 4 : gx + 4, y: Math.max(inset + 12, gy - 3), text: p.label,
           font: fontStr(STYLE.label), align: pright ? "right" : "left", baseline: "bottom"
