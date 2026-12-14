@@ -45,6 +45,12 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
     축 눈금 숫자는 `showTicks`(별칭 `showTickLabels`)가 **켜져 있을 때만** 찍는다. 기본값은 `false`라 원본에 눈금이 없는 문제에서는
     `showAxes: true`여도 축 화살표·원점 `O`·`x`·`y`만 나오고 `-2`, `2` 같은 절편 숫자는 나오지 않는다(모눈도 `showGrid: false`면 안 그린다).
   - Gemini API 키는 앱 안 접이식 설정에서 입력하고 **브라우저 localStorage 에만** 저장(파일·저장소에 없음)
+  - **키 설정창은 키가 있으면 숨김(v1.1.6)**: 이 기기에 Gemini·WaveSpeedAI 키가 저장되어 있으면
+    해당 `Gemini API 키 설정`·`WaveSpeedAI API 키 설정` 접이식이 화면에서 사라져 한 단계 줄어든다(키가 비어 있을 때만 보인다).
+    저장·삭제·백업 불러오기 직후 바로 반영되고, 유료 복원의 **사용량·잔액 한 줄과 실행 버튼은 설정창 바깥**에 남아 그대로 쓴다.
+    키를 고치거나 지우거나 다른 기기 백업을 불러올 때는 주소 뒤에 **`?keys=1`** 을 붙여 열면
+    이번 로드에서만(1회성) 키가 있어도 두 설정창을 펴서 보여 준다 → <https://junhojay0102.github.io/c15-printer/?keys=1>.
+    설정창 안의 장문 안내는 걷어내고 **키 입력·저장/삭제, 암호화 백업 불러오기/만들기, 발급 링크 한 줄**만 남겼다.
   - **모델 자동 폴백**: 404(모델 없음)·429(한도)·400/403 의 `no longer available`·`deprecated`·`permission` 등이면
     `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash` → `gemini-flash-latest` 순서로 자동 재시도.
     3.x 에서 deprecated 인 `temperature`·`topP`·`topK`·`thinkingConfig`(thinking_budget)는 보내지 않는다.
@@ -52,8 +58,9 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
     비밀번호(10자 이상)로 암호화해 한 파일로 내려받거나 클립보드로 복사한다.
     암호는 **PBKDF2-HMAC-SHA256 600,000회 + salt 16B → AES-256-GCM + iv 12B** (순수 Web Crypto, 외부 라이브러리 없음).
     파일 형식은 `{"v":1,"alg":"PBKDF2-SHA256-600000/AES-256-GCM","salt":"…","iv":"…","ct":"…"}` 한 줄 JSON.
-    만든 파일을 저장소 루트에 올려 두면 앱이 시작할 때 `./keys.enc.json` 을 조용히 확인(404는 정상)해
-    비밀번호 입력 + **불러오기** 버튼을 보여 주고, 붙여넣기 칸으로도 복호화할 수 있다.
+    만든 파일을 저장소 루트에 올려 두면 앱이 `./keys.enc.json` 을 조용히 확인(404는 정상)하고,
+    **키가 하나도 없는 새 기기로 처음 열면 이 파일을 자동으로 찾아 암호화 백업 불러오기 칸(비밀번호 입력)을 바로 펴 준다.**
+    불러와서 키를 저장하면 그때부터 키 설정창은 숨겨진다. 붙여넣기 칸으로도 복호화할 수 있다.
     서비스 워커는 `keys.enc.json` 을 프리캐시·캐시하지 않고 항상 네트워크에서 읽는다(파일이 바뀔 수 있으므로).
   - 출력 전에 추출된 문제·힌트를 직접 고칠 수 있고, `문제 재조판` / `사진 + 힌트` / `AI 이미지 복원` / `영단어장` 네 모드
   - **영단어장 정리(무료 Gemini)**: 단어장 사진에서 단어와 핵심 뜻만 JSON으로 뽑아
@@ -116,7 +123,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
   이름이 `MXW01` 인 기기가 **딱 1대**면 시스템 선택 팝업 없이 바로 `gatt.connect()` 를 시도한다.
   0대·2대 이상이거나 연결에 실패하면 기존 선택 팝업으로 자연스럽게 넘어간다(`기기 선택` 버튼으로 직접 고를 수도 있다).
   안드로이드 앱(`c15-printer-android`)은 네이티브 스캔 결과에 MXW01 이 1대면 같은 방식으로 선택 다이얼로그를 건너뛴다.
-- **버전 · 진단 코드**: 화면 맨 아래에 `v1.1.5` 과 `엔진 v1.0.2` 가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v1.1.6` 과 `엔진 v1.0.2` 가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -146,8 +153,8 @@ MXW01(`22 21`) 하드웨어는 래스터 한 줄 48바이트를 **왼쪽(`byte 0
 - Cat(`0x5178`)·LuckPrinter(`FF00`) 경로는 기존 방식(`lsbLinesToMsbRaster`, 비트 반전) 그대로다.
 
 ```bash
-python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 검증 (quickjs, Pillow 필요)
-python3 tools/test_features.py       # QR·스캔 보정·이진화·영단어·수식·그래프·지우개·Gemini·AI 복원·이전 인쇄·버전/탭 구성 (quickjs)
+python3 tools/test_mxw01_raster.py   # 래스터 방향·패딩·Cat/Luck 무변경 + 키 설정창 숨김 판단 검증 (quickjs, Pillow 필요)
+python3 tools/test_features.py       # QR·스캔 보정·이진화·영단어·수식·그래프·지우개·Gemini·AI 복원·이전 인쇄·키 설정창·버전/탭 구성 (quickjs)
 ```
 
 `test_features.py` 는 `qrcode` 가 있으면 QR 행렬을 표준 구현과 통째로 대조하고(버전 1~40 · ECC 4종 · 마스크 8종),
@@ -209,8 +216,8 @@ MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서
 | `graph.js` | AI 그래프·도형 설계도 → 384px 그리기 (안전한 수식 파서 · normalize · plan · Canvas draw · 사진 크롭 상자) |
 | `history.js` | 이전 인쇄 기록 (localStorage 최근 20건 · 용량 초과 시 오래된 것부터 폐기) |
 | `tools/decode_diag.py` | 앱에서 복사한 `C15D1.` 진단 코드를 JSON으로 푸는 스크립트 |
-| `tools/test_mxw01_raster.py` | MXW01 래스터 방향(좌우 반전) 단위 테스트 — QuickJS로 `protocol.js`를 그대로 불러 검증 |
-| `tools/test_features.py` | QR·스캔 보정·이진화 임계값·영단어·Gemini 파싱·이전 인쇄·버전/탭 구성 테스트 (qrcode/OpenCV 있으면 대조·실스캔까지) |
+| `tools/test_mxw01_raster.py` | MXW01 래스터 방향(좌우 반전)·키 설정창 숨김 판단 단위 테스트 — QuickJS로 `protocol.js`·`keys.js`를 그대로 불러 검증 |
+| `tools/test_features.py` | QR·스캔 보정·이진화 임계값·영단어·Gemini 파싱·이전 인쇄·키 설정창 숨김·버전/탭 구성 테스트 (qrcode/OpenCV 있으면 대조·실스캔까지) |
 | `protocol.js` | 프린터 패킷 생성·파싱 (Cat 0x5178 / MXW01 0x2221 / LuckPrinter FF00) |
 | `labels.json` · `assets/label_*.png` | 예전 오답 프리셋 (앱에서는 이제 쓰지 않음, 기록용으로만 남김) |
 | `manifest.json` | PWA 매니페스트 (standalone, 192/512 아이콘) |

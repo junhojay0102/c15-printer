@@ -1,4 +1,4 @@
-/*! C15 라벨 프린터 · API 키 암호화 백업 (v1.1.5)
+/*! C15 라벨 프린터 · API 키 암호화 백업 (v1.1.6)
  *  API 키를 비밀번호로 암호화해 `keys.enc.json` 한 파일로 만들고, 다시 불러온다.
  *  DOM 없이 순수 함수만 둔다. 브라우저와 테스트가 같이 쓴다.
  *
@@ -18,6 +18,9 @@
  *  C15Keys.toJson(env)                     keys.enc.json 에 넣을 한 줄 JSON
  *  C15Keys.b64encode / b64decode
  *  C15Keys.friendlyError(err)              화면에 보여 줄 짧은 한국어
+ *  C15Keys.keysParamOn(search)             주소에 ?keys=1(&keys=1) 이 붙었는지 (1회성 키 설정창 열기)
+ *  C15Keys.panelVisibility({gemini,wavespeed,query})
+ *                                          키 설정창을 숨길지·펼칠지 (순수 함수 · DOM 없음)
  *
  *  Web Crypto(subtle)는 앱에서는 window.crypto.subtle 을 그대로 쓰고,
  *  테스트(quickjs)에서는 같은 모양의 구현을 { subtle } 로 넣어 검사한다.
@@ -321,6 +324,32 @@
     return normalizePayload(obj);
   }
 
+  /* ---------- 키 설정창 표시 여부 (순수 · DOM 없음) ----------
+   * 키가 저장되어 있으면 설정창을 숨기고, 없을 때만 보여 준다.
+   * 주소에 keys=1 이 붙은 로드에서만(1회성) 키가 있어도 보여 주고 펼친다.
+   *   ?keys=1 · &keys=1 · ?keys  → 켜짐 / ?keys=0 · keys=false · keys=off → 꺼짐
+   */
+  function keysParamOn(search) {
+    const s = String(search == null ? "" : search);
+    const re = /(?:^|[?&])keys(?:=([^&#]*))?/gi;
+    let m, val = null;
+    while ((m = re.exec(s)) !== null) val = m[1] == null ? "" : m[1];
+    if (val === null) return false;
+    const v = String(val).trim().toLowerCase();
+    return v !== "0" && v !== "false" && v !== "off" && v !== "no";
+  }
+
+  function panelVisibility(opts) {
+    const o = opts || {};
+    const forced = keysParamOn(o.query);
+    const has = function (v) { return String(v == null ? "" : v).trim().length > 0; };
+    const one = function (key) {
+      const saved = has(key);
+      return { saved: saved, hidden: saved && !forced, open: forced };
+    };
+    return { forced: forced, gemini: one(o.gemini), wavespeed: one(o.wavespeed) };
+  }
+
   function friendlyError(err) {
     if (!err) return "알 수 없는 오류";
     if (err.name === "C15KeysError" || err.code) return err.message;
@@ -340,6 +369,8 @@
     KEY_NAMES: KEY_NAMES,
     LEGACY_KEY_NAMES: LEGACY_KEY_NAMES,
     checkPassword: checkPassword,
+    keysParamOn: keysParamOn,
+    panelVisibility: panelVisibility,
     buildPayload: buildPayload,
     hasAnyKey: hasAnyKey,
     normalizePayload: normalizePayload,

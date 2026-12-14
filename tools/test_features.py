@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.5"
-CACHE = "c15-printer-v15"
+VERSION = "1.1.6"
+CACHE = "c15-printer-v16"
 
 JS_BOOT = r"""
 var __out = [];
@@ -1058,6 +1058,49 @@ JS_TESTS = r"""
 """
 
 
+JS_KEY_VIS_TESTS = r"""
+(function () {
+  var K = globalThis.C15Keys;
+  if (!K) { check("모듈 로드(keys.js · 설정창 숨김)", false, "C15Keys 없음"); return; }
+  if (typeof K.panelVisibility !== "function" || typeof K.keysParamOn !== "function") {
+    check("설정창 숨김 함수(panelVisibility·keysParamOn)", false, typeof K.panelVisibility + "/" + typeof K.keysParamOn);
+    return;
+  }
+
+  /* ---------- ?keys=1 판독 ---------- */
+  var on = ["?keys=1", "?a=1&keys=1", "&keys=1", "?keys", "?KEYS=1"];
+  var off = ["", "?keys=0", "?keys=false", "?keys=off", "?xkeys=1", "?x=1", "?keys=N".replace("N", "no")];
+  var onBad = [], offBad = [];
+  on.forEach(function (q) { if (!K.keysParamOn(q)) onBad.push(q); });
+  off.forEach(function (q) { if (K.keysParamOn(q)) offBad.push(q); });
+  check("?keys=1·&keys=1 이면 1회성 열기", onBad.length === 0, onBad.join(" "));
+  check("?keys=0·없음·다른 이름은 그대로 숨김", offBad.length === 0, offBad.join(" "));
+
+  /* ---------- 키 유무에 따른 표시 ---------- */
+  var none = K.panelVisibility({ gemini: "", wavespeed: "  ", query: "" });
+  check("키가 없으면 두 설정창 모두 표시", none.forced === false &&
+    none.gemini.hidden === false && none.wavespeed.hidden === false &&
+    none.gemini.open === false && none.wavespeed.open === false, JSON.stringify(none));
+
+  var both = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "ws-test-key", query: "" });
+  check("키가 저장되어 있으면 두 설정창 모두 숨김", both.gemini.hidden === true && both.wavespeed.hidden === true &&
+    both.gemini.open === false && both.wavespeed.open === false && both.forced === false, JSON.stringify(both));
+
+  var forced = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "ws-test-key", query: "?keys=1" });
+  check("?keys=1 이면 키가 있어도 표시하고 펼침", forced.forced === true &&
+    forced.gemini.hidden === false && forced.wavespeed.hidden === false &&
+    forced.gemini.open === true && forced.wavespeed.open === true, JSON.stringify(forced));
+
+  var gemOnly = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "", query: "" });
+  check("Gemini 키만 있으면 Gemini 창만 숨김", gemOnly.gemini.hidden === true && gemOnly.wavespeed.hidden === false,
+    JSON.stringify(gemOnly));
+
+  var wsOnly = K.panelVisibility({ gemini: "", wavespeed: "ws-test-key", query: "?keys=1" });
+  check("?keys=1 은 키 없는 창도 열어 둠", wsOnly.wavespeed.hidden === false && wsOnly.wavespeed.open === true &&
+    wsOnly.gemini.hidden === false && wsOnly.gemini.open === true, JSON.stringify(wsOnly));
+})()
+"""
+
 JS_KEYS_TESTS = r"""
 (function () {
   var K = globalThis.C15Keys;
@@ -1474,7 +1517,8 @@ def file_checks(results):
                     "c15_fal_key" not in html and "c15_deepinfra_key" not in html, ""))
     results.append(("WaveSpeedAI 잔액 표시·충전 링크", 'id="ai-ws-balance-text"' in html and "wavespeed.ai/top-up" in html and
                     "wavespeed.ai/accesskey" in html, ""))
-    results.append(("잔액은 키 설정 안에", 'id="ai-ws-balance-block"' in html, ""))
+    results.append(("잔액 줄은 사용량과 함께 설정창 바깥", 'id="ai-ws-balance-block"' in html and
+                    'id="ai-ws-balance-block"' not in html.split('<details id="ai-paid-keys"', 1)[1].split("</details>", 1)[0], ""))
     results.append(("잔액 수동 입력 대신 공식 잔액 API", 'id="ai-fal-baseline"' not in html and
                     "c15_fal_baseline_usd" not in html and "RESTORE.wavespeedBalance" in html, ""))
     results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html and "이 기기 유료 복원 <b>" in html, ""))
@@ -1543,6 +1587,35 @@ def file_checks(results):
     results.append(("sw keys.enc.json 프리캐시 제외", "./keys.enc.json" not in pre, ""))
     results.append(("sw keys.enc.json 항상 네트워크", 'url.pathname.endsWith("/keys.enc.json")' in sw, ""))
 
+    # v1.1.6 키 설정창 숨김·간소화 (?keys=1 1회성 열기)
+    paid = html.split('<details id="ai-paid-keys"', 1)[1].split("</details>", 1)[0]
+    results.append(("keys.js 숨김 헬퍼 노출", "keysParamOn: keysParamOn" in keys_js and
+                    "panelVisibility: panelVisibility" in keys_js, ""))
+    results.append(("키 설정창 숨김 함수 연결", "function applyKeyPanelVisibility(" in html and
+                    "KEYS.panelVisibility({" in html and "gp.hidden = v.gemini.hidden" in html and
+                    "wp.hidden = v.wavespeed.hidden" in html, ""))
+    results.append(("?keys=1 1회성 열기(주소 판독·모드 열기)", "location.search" in html and
+                    'if (v.forced && aiMode !== "restore")' in html, ""))
+    results.append(("키 저장·삭제·불러오기 뒤 바로 숨김", html.count("applyKeyPanelVisibility();") >= 4,
+                    html.count("applyKeyPanelVisibility();")))
+    results.append(("두 키 설정창 기본 hidden(깜빡임 없음)",
+                    '<details id="ai-keys" class="key-panel" hidden>' in html and
+                    '<details id="ai-paid-keys" class="key-panel" hidden>' in html and
+                    ".key-panel[hidden] { display: none; }" in html, ""))
+    results.append(("사용량·잔액·실행 버튼은 설정창 바깥", 'id="ai-restore-usage"' in html and
+                    'id="ai-restore-run"' in html and 'id="ai-ws-balance-block"' in html and
+                    "ai-restore-usage" not in paid and "ai-restore-run" not in paid and
+                    "ai-ws-balance-block" not in paid, ""))
+    results.append(("설정창 안 장문 안내 제거", "앱 파일이나 서버에는" not in html and
+                    "앱 파일·서버에는" not in html and "PBKDF2-SHA256 60만 회" not in html and
+                    "암호문 직접 붙여넣기" not in html and "백업 파일 만들기" not in html, ""))
+    results.append(("발급 링크는 1줄로 유지", "무료 발급:" in html and "aistudio.google.com/apikey" in html and
+                    '발급 <a href="https://wavespeed.ai/accesskey"' in html, ""))
+    results.append(("빈 기기 첫 접속 시 keys.enc.json 확인·펄치기", "async function offerRepoBackupOnEmptyDevice(" in html and
+                    "await detectRepoKeysBackup({ silent: true })" in html and
+                    "if (keysBackupPanel && !keysBackupPanel.open) keysBackupPanel.open = true;" in html and
+                    "offerRepoBackupOnEmptyDevice();" in html, ""))
+
 
 def main(ctx=None):
     if ctx is None:
@@ -1550,6 +1623,7 @@ def main(ctx=None):
     for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js", "keys.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
+    ctx.eval(JS_KEY_VIS_TESTS)
     raw = ctx.eval(JS_TESTS)
     drain(ctx)
     results = [(r["name"], r["ok"], r["detail"]) for r in json.loads(raw)]

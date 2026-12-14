@@ -204,9 +204,74 @@ def run_cases(ctx, lines_px, label):
     return json.loads(ctx.eval(js))
 
 
+def load_keys(ctx):
+    """keys.js 는 DOM 없이 순수 함수만 있어 여기서도 그대로 검사할 수 있다."""
+    ctx.eval((ROOT / "keys.js").read_text(encoding="utf-8"))
+    assert "object" in ctx.eval("typeof globalThis.C15Keys"), "C15Keys 미노출"
+
+
+def key_panel_cases(ctx):
+    """v1.1.6: 키가 저장되어 있으면 설정창 숨김 · ?keys=1 이면 1회성 표시."""
+    js = JS_BOOT + r"""
+(function () {
+  const K = globalThis.C15Keys;
+  __out.length = 0;
+  const vis = (g, w, q) => K.panelVisibility({ gemini: g, wavespeed: w, query: q });
+
+  check("키 없음 + 쿼리 없음 → 두 설정창 표시",
+    (() => { const v = vis("", "", ""); return v.gemini.hidden === false && v.wavespeed.hidden === false &&
+      v.gemini.open === false && v.wavespeed.open === false; })());
+
+  const both = vis("AIza-x", "ws-y", "");
+  check("키 저장됨 + 쿼리 없음 → 두 설정창 숨김", both.gemini.hidden === true && both.wavespeed.hidden === true &&
+    both.gemini.open === false && both.wavespeed.open === false, JSON.stringify(both));
+
+  const forced = vis("AIza-x", "ws-y", "?keys=1");
+  check("?keys=1 → 키가 있어도 표시하고 펄침", forced.forced === true && forced.gemini.hidden === false &&
+    forced.wavespeed.hidden === false && forced.gemini.open === true && forced.wavespeed.open === true,
+    JSON.stringify(forced));
+
+  const amp = vis("AIza-x", "", "?tab=ai&keys=1");
+  check("&keys=1 도 1회성 표시", amp.forced === true && amp.gemini.hidden === false && amp.gemini.open === true,
+    JSON.stringify(amp));
+
+  const off = vis("AIza-x", "ws-y", "?keys=0");
+  check("?keys=0 → 숨김 그대로", off.forced === false && off.gemini.hidden === true && off.wavespeed.hidden === true,
+    JSON.stringify(off));
+
+  const gem = vis("AIza-x", "", "");
+  check("Gemini 키만 있으면 Gemini 창만 숨김", gem.gemini.hidden === true && gem.wavespeed.hidden === false,
+    JSON.stringify(gem));
+
+  return JSON.stringify(__out);
+})()
+"""
+    return json.loads(ctx.eval(js))
+
+
+def key_visibility_file_checks():
+    """index.html 이 위 두 판단을 실제로 쓰고 있는지(설정창 숨김·1회성 URL)."""
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    keys_js = (ROOT / "keys.js").read_text(encoding="utf-8")
+    paid = html.split('<details id="ai-paid-keys"', 1)[1].split("</details>", 1)[0]
+    return [
+        ("keys.js 에 keysParamOn·panelVisibility", "function keysParamOn(" in keys_js and
+         "function panelVisibility(" in keys_js and "keysParamOn: keysParamOn" in keys_js),
+        ("index.html 이 panelVisibility 로 숨김", "KEYS.panelVisibility({" in html and
+         "function applyKeyPanelVisibility(" in html and "gp.hidden = v.gemini.hidden" in html and
+         "wp.hidden = v.wavespeed.hidden" in html),
+        ("주소 ?keys=1 1회성 열기", "location.search" in html and 'if (v.forced && aiMode !== "restore")' in html),
+        ("사용량·잔액·실행 바튼은 설정창 바깥", 'id="ai-restore-usage"' in html and 'id="ai-restore-run"' in html and
+         "ai-restore-usage" not in paid and "ai-restore-run" not in paid and "ai-ws-balance-block" not in paid),
+        ("빈 기기에서 keys.enc.json 확인", "offerRepoBackupOnEmptyDevice" in html and
+         'fetch("./keys.enc.json"' in html),
+    ]
+
+
 def main():
     ctx = quickjs.Context()
     load_proto(ctx)
+    load_keys(ctx)
 
     # 합성 패턴: 왼쪽 치우친 ㄱ자 + 대각선 (좌우 비대칭)
     synth = []
@@ -219,6 +284,8 @@ def main():
 
     results = []
     results += [(f"[합성] {r['name']}", r["ok"], r["detail"]) for r in run_cases(ctx, synth, "synth")]
+    results += [(f"[키 설정창] {r['name']}", r["ok"], r["detail"]) for r in key_panel_cases(ctx)]
+    results += [(f"[키 설정창] {name}", ok, "") for name, ok in key_visibility_file_checks()]
 
     # 실제 라벨 자산 (있으면)
     asset_dir = ROOT / "assets"

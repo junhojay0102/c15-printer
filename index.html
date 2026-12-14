@@ -320,6 +320,7 @@
     padding: 0 12px;
     margin-bottom: 10px;
   }
+  .key-panel[hidden] { display: none; }
   .key-panel summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 10px 0 10px 17px; color: var(--muted); position: relative; list-style: none; }
   .key-panel summary::-webkit-details-marker { display: none; }
   .key-panel summary::before { content: "▸"; position: absolute; left: 1px; top: 9px; font-size: 11px; color: var(--muted); }
@@ -559,7 +560,7 @@
         <div id="ai-erase-cap" class="preview-cap">사진을 올리면 여기서 문질러 지울 수 있어(무료).</div>
 
         <div class="step-head"><span class="step-no">3</span>AI로 문제·힌트 정리</div>
-        <details id="ai-keys" class="key-panel">
+        <details id="ai-keys" class="key-panel" hidden>
           <summary>Gemini API 키 설정 (무료)</summary>
           <div class="key-body">
             <div id="ai-key-status" class="key-status">아직 키 없음</div>
@@ -568,10 +569,7 @@
               <button id="ai-key-save" class="btn" type="button">키 저장</button>
               <button id="ai-key-delete" class="btn" type="button" hidden>삭제</button>
             </div>
-            <div class="key-status">
-              무료 키: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a><br>
-              키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일이나 서버에는 들어가지 않아.
-            </div>
+            <div class="key-status">무료 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></div>
           </div>
         </details>
         <details id="ai-keys-backup" class="key-panel">
@@ -582,13 +580,11 @@
               <input id="keys-repo-pw" type="password" autocomplete="current-password" spellcheck="false" placeholder="백업 비밀번호 (10자 이상)">
               <button id="keys-repo-load" class="btn" type="button">불러오기</button>
             </div>
-            <div class="sub-head">암호문 직접 붙여넣기</div>
-            <textarea id="keys-paste" class="short" spellcheck="false" placeholder='{"v":1,"alg":"PBKDF2-SHA256-600000/AES-256-GCM","salt":"…","iv":"…","ct":"…"}'></textarea>
+            <textarea id="keys-paste" class="short" spellcheck="false" placeholder='암호문 붙여넣기 {"v":1,"alg":"PBKDF2-SHA256-600000/AES-256-GCM","salt":"…","iv":"…","ct":"…"}'></textarea>
             <div class="input-row">
               <input id="keys-paste-pw" type="password" autocomplete="current-password" spellcheck="false" placeholder="비밀번호">
               <button id="keys-paste-load" class="btn" type="button">복호화해서 불러오기</button>
             </div>
-            <div class="sub-head">백업 파일 만들기 <small>이 기기에 저장된 키 전부</small></div>
             <div class="input-row">
               <input id="keys-backup-pw" type="password" autocomplete="new-password" spellcheck="false" placeholder="새 비밀번호 (10자 이상)">
               <button id="keys-backup-eye" class="btn btn-mini" type="button">보기</button>
@@ -599,10 +595,7 @@
               <button id="keys-backup-copy" class="btn btn-mini" type="button">복사</button>
             </div>
             <div id="keys-backup-status" class="gen-status"></div>
-            <div class="key-status">
-              만든 <code>keys.enc.json</code>을 GitHub 저장소 루트에 올리면 어느 기기에서든 위에서 비밀번호로 불러와. 올리기 번거로우면 파일을 닝닝이에게 보내 줘.<br>
-              PBKDF2-SHA256 60만 회 + AES-256-GCM · 비밀번호는 기기에 저장하지 않고, 잊으면 되돌릴 수 없어.
-            </div>
+            <div class="key-status">keys.enc.json → 저장소 루트에 올리거나 닝닝이에게 보내면 어느 기기에서든 불러와 · 비밀번호는 되돌릴 수 없어</div>
           </div>
         </details>
         <div class="field" id="ai-model-field">
@@ -622,7 +615,7 @@
         </div>
 
         <div id="ai-restore-panel" hidden>
-          <details id="ai-paid-keys" class="key-panel">
+          <details id="ai-paid-keys" class="key-panel" hidden>
             <summary>WaveSpeedAI API 키 설정 (가입 시 $1 무료 · GPT Image 2.5 · 약 57원/장)</summary>
             <div class="key-body">
               <div id="ws-key-status" class="key-status">WaveSpeedAI: 아직 키 없음</div>
@@ -631,19 +624,17 @@
                 <button id="ws-key-save" class="btn" type="button">저장</button>
                 <button id="ws-key-delete" class="btn" type="button" hidden>삭제</button>
               </div>
-              <div class="key-status">
-                WaveSpeedAI: <a href="https://wavespeed.ai/accesskey" target="_blank" rel="noopener">wavespeed.ai/accesskey</a> (가입하면 $1 무료 · 충전 크레딧 만료 없음) · 잔액·충전 <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener">wavespeed.ai/top-up</a><br>
-                키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일·서버에는 들어가지 않아.
-              </div>
-              <div id="ai-ws-balance-block">
-                <div class="balance-row">
-                  <span id="ai-ws-balance-text">WaveSpeedAI 잔액: 확인 전</span>
-                  <button id="ai-ws-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
-                  <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
-                </div>
-              </div>
+              <div class="key-status">발급 <a href="https://wavespeed.ai/accesskey" target="_blank" rel="noopener">wavespeed.ai/accesskey</a> (가입 시 $1 무료 · 충전 크레딧 만료 없음) · 충전 <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener">wavespeed.ai/top-up</a></div>
             </div>
           </details>
+
+          <div id="ai-ws-balance-block">
+            <div class="balance-row">
+              <span id="ai-ws-balance-text">WaveSpeedAI 잔액: 확인 전</span>
+              <button id="ai-ws-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
+              <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
+            </div>
+          </div>
 
           <button id="ai-restore-run" class="btn btn-primary wide" type="button">🖌️ AI 이미지 복원 실행 (유료)</button>
           <div id="ai-restore-status" class="gen-status"></div>
@@ -903,7 +894,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.5</span>
+      <span class="ver-text" id="app-version">v1.1.6</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -913,20 +904,20 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.5"></script>
-<script src="./qr.js?v=1.1.5"></script>
-<script src="./scan.js?v=1.1.5"></script>
-<script src="./erase.js?v=1.1.5"></script>
-<script src="./restore.js?v=1.1.5"></script>
-<script src="./gemini.js?v=1.1.5"></script>
-<script src="./words.js?v=1.1.5"></script>
-<script src="./history.js?v=1.1.5"></script>
-<script src="./math.js?v=1.1.5"></script>
-<script src="./graph.js?v=1.1.5"></script>
-<script src="./keys.js?v=1.1.5"></script>
+<script src="./protocol.js?v=1.1.6"></script>
+<script src="./qr.js?v=1.1.6"></script>
+<script src="./scan.js?v=1.1.6"></script>
+<script src="./erase.js?v=1.1.6"></script>
+<script src="./restore.js?v=1.1.6"></script>
+<script src="./gemini.js?v=1.1.6"></script>
+<script src="./words.js?v=1.1.6"></script>
+<script src="./history.js?v=1.1.6"></script>
+<script src="./math.js?v=1.1.6"></script>
+<script src="./graph.js?v=1.1.6"></script>
+<script src="./keys.js?v=1.1.6"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.5";
+  const APP_VERSION = "1.1.6";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -2220,6 +2211,7 @@ compose : 구성하다"></textarea>
     savePref(GKEY, v);
     $("#ai-key-input").value = "";
     refreshKeyStatus();
+    applyKeyPanelVisibility();
     $("#ai-gen-status").className = "gen-status show ok";
     $("#ai-gen-status").textContent = "키를 이 브라우저에만 저장했어. 이제 문제 정리를 눌러 봐.";
   });
@@ -2228,6 +2220,7 @@ compose : 구성하다"></textarea>
     delPref(GKEY);
     $("#ai-key-input").value = "";
     refreshKeyStatus();
+    applyKeyPanelVisibility();
     $("#ai-gen-status").className = "gen-status show";
     $("#ai-gen-status").textContent = "저장한 키를 지웠어.";
   });
@@ -2329,6 +2322,7 @@ compose : 구성하다"></textarea>
       savePref(key, v);
       $("#" + prefix + "-key-input").value = "";
       refreshPaidKeyStatus();
+      applyKeyPanelVisibility();
       updateUsageText();
       setRestoreStatus("키를 이 브라우저에만 저장했어. 이제 복원을 실행해 봐.", "ok");
       if (prefix === "ws") refreshWsBalance();
@@ -2337,6 +2331,7 @@ compose : 구성하다"></textarea>
       delPref(key);
       $("#" + prefix + "-key-input").value = "";
       refreshPaidKeyStatus();
+      applyKeyPanelVisibility();
       updateUsageText();
       setRestoreStatus("저장한 키를 지웠어.");
       if (prefix === "ws") refreshWsBalance();
@@ -2471,6 +2466,7 @@ compose : 구성하다"></textarea>
     names.forEach((n) => { savePref(KEY_STORE[n], keys[n]); applied++; });
     refreshKeyStatus();
     refreshPaidKeyStatus();
+    applyKeyPanelVisibility();
     updateUsageText();
     if (wsKey()) refreshWsBalance({ silent: true });
     return { cancelled: false, applied: applied, ignored: payload.ignored || [] };
@@ -2635,6 +2631,46 @@ compose : 구성하다"></textarea>
     });
   }
 
+  /* ==================== 키 설정창 숨김 (v1.1.6) ====================
+   * 키가 이 기기(localStorage)에 저장되어 있으면 설정창(details)을 숨긴다.
+   * 키가 비어 있을 때만 보여 주고, 주소에 ?keys=1(&keys=1) 이 붙은 로드에서만
+   * 1회성으로 키가 있어도 보여 주고 펄친다(수정·삭제·백업 복구용).
+   * 사용량·잔액 줄과 복원 실행 버튼은 설정창 바깥에 있어 그대로 쓸 수 있다. */
+  function applyKeyPanelVisibility() {
+    const v = KEYS.panelVisibility({
+      gemini: geminiKey(),
+      wavespeed: wsKey(),
+      query: typeof location !== "undefined" ? location.search : "",
+    });
+    const gp = $("#ai-keys");
+    if (gp) {
+      gp.hidden = v.gemini.hidden;
+      if (v.gemini.open) gp.open = true;
+    }
+    const wp = $("#ai-paid-keys");
+    if (wp) {
+      wp.hidden = v.wavespeed.hidden;
+      if (v.wavespeed.open) wp.open = true;
+    }
+    /* ?keys=1 이면 유료 키 설정창까지 보이게 AI 이미지 복원 모드로 맞춰 준다. */
+    if (v.forced && aiMode !== "restore") {
+      aiMode = "restore";
+      $$("#ai-mode-seg button").forEach((x) => x.classList.toggle("on", x.dataset.aimode === "restore"));
+      applyAiModeUi();
+    }
+    return v;
+  }
+
+  /* 새 기기 첫 접속처럼 이 기기에 키가 하나도 없으면 저장소의 keys.enc.json 을 조용히 확인해서
+   * 있으면 암호화 백업 불러오기 칸(비밀번호 입력)을 바로 펄쳐 준다. 404 면 아무 것도 하지 않는다. */
+  async function offerRepoBackupOnEmptyDevice() {
+    if (geminiKey() || wsKey()) return false;
+    await detectRepoKeysBackup({ silent: true });
+    if (!repoBackupText) return false;
+    if (keysBackupPanel && !keysBackupPanel.open) keysBackupPanel.open = true;
+    return true;
+  }
+
   /* 모드별 화면 구성 */
   function applyAiModeUi() {
     const restore = aiMode === "restore";
@@ -2768,6 +2804,8 @@ compose : 구성하다"></textarea>
   refreshPaidKeyStatus();
   updateUsageText();
   applyAiModeUi();
+  applyKeyPanelVisibility();
+  offerRepoBackupOnEmptyDevice();
 
   /* ---------- 직접 쓰기 입력 ---------- */
   function setTextMode(mode) {
