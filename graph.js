@@ -460,7 +460,8 @@
     if (src.xRange || src.xrange || src.domain) {
       d.xRange = pair(src.xRange || src.xrange || src.domain, [-5, 5], LIMITS.minSpan);
     } else if (d.type === "geometry") {
-      d.xRange = autoXExtent(d);
+      // 도형은 AI 가 범위를 안 줬을 때 실제 좌표에 맞춰 여백만 조금 둔다
+      d.xRange = padRange(autoXExtent(d), 0.06);
     } else {
       d.xRange = [-5, 5];
     }
@@ -469,12 +470,9 @@
     } else if (d.type === "graph" && d.functions.length) {
       d.yRange = autoYRange(d);
     } else {
-      d.yRange = autoExtent(d);
+      d.yRange = padRange(autoExtent(d), 0.1);
     }
     if (d.type === "geometry") {
-      // 도형은 선·원이 잘리지 않게 범위를 조금 넓힌다
-      d.xRange = padRange(d.xRange, 0.08);
-      d.yRange = padRange(d.yRange, 0.08);
       d.showGrid = bool(src.showGrid != null ? src.showGrid : src.grid, false);
     }
     return d;
@@ -520,17 +518,18 @@
     return [lo - pad, hi + pad];
   }
 
+  /** y 값만 모아 [최소, 최대] (패딩 없음) */
   function autoExtent(d) {
     let lo = Infinity, hi = -Infinity;
     const take = (v) => { if (v < lo) lo = v; if (v > hi) hi = v; };
-    for (const p of d.points) { take(p.x); take(p.y); }
+    for (const p of d.points) take(p.y);
     for (const s of d.segments) { take(s.y1); take(s.y2); }
+    for (const l of d.lines) { take(l.y1); take(l.y2); }
     for (const c of d.circles) { take(c.cy - c.r); take(c.cy + c.r); }
     for (const poly of d.polygons) for (const p of poly.points) take(p[1]);
     if (!isFinite(lo) || !isFinite(hi)) return [-5, 5];
     if (hi - lo < LIMITS.minSpan) { lo -= 1; hi += 1; }
-    const pad = (hi - lo) * 0.12;
-    return [lo - pad, hi + pad];
+    return [lo, hi];
   }
 
   /* ==================== plan (그리기 명령) ==================== */
@@ -959,6 +958,13 @@
   }
 
   /* ==================== 화면 설명 ==================== */
+  function shapeName(n) {
+    if (n === 3) return "삼각형";
+    if (n === 4) return "사각형";
+    if (n === 5) return "오각형";
+    return "다각형";
+  }
+
   function summary(diagram) {
     const d = diagram && diagram.functions ? diagram : normalize(diagram);
     if (!d) return "";
@@ -966,9 +972,12 @@
     if (d.functions.length) {
       parts.push(d.functions.map(function (f) { return prettyLabel(f.label); }).join(", "));
     }
-    if (d.polygons.length) parts.push(d.polygons.length + "각형 도형");
+    if (d.polygons.length) {
+      parts.push(d.polygons.length === 1 ? shapeName(d.polygons[0].points.length) : "다각형 " + d.polygons.length + "개");
+    }
     if (d.circles.length) parts.push("원 " + d.circles.length + "개");
-    if (d.segments.length || d.lines.length) parts.push("선분·직선");
+    if (d.segments.length) parts.push("선분 " + d.segments.length + "개");
+    if (d.lines.length) parts.push("직선 " + d.lines.length + "개");
     if (!parts.length && d.points.length) parts.push("점 " + d.points.length + "개");
     const range = "x " + fmtTick(d.xRange[0]) + "~" + fmtTick(d.xRange[1]) +
       " · y " + fmtTick(d.yRange[0]) + "~" + fmtTick(d.yRange[1]);
