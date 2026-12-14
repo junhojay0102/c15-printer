@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>C15 라벨 프린터 · AI 문제 라벨</title>
-<meta name="description" content="문제집 사진을 스캔 보정하고 제미나이로 문제·힌트를 정리해 C15 블루투스 프린터로 바로 뽑는 앱">
+<meta name="description" content="문제집 사진을 스캔 보정하고 AI로 문제·힌트를 정리해 C15 블루투스 프린터로 바로 뽑는 앱">
 <meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
@@ -306,20 +306,6 @@
   .restore-note { font-size: 11px; line-height: 1.65; color: var(--muted); margin: 6px 2px 0; }
   .restore-note b { color: var(--text); }
   .restore-note a { color: var(--accent); }
-  .model-card {
-    border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-    padding: 8px 10px; margin-top: 6px;
-    font-size: 11.5px; line-height: 1.6; color: var(--muted);
-  }
-  .model-card .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
-  .model-card .badge {
-    font-family: "JetBrains Mono", monospace; font-size: 10px;
-    padding: 2px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted);
-  }
-  .model-card .badge.cost { font-weight: 700; color: var(--text); }
-  .model-card .badge.hot { background: var(--accent-soft); color: var(--accent-2); }
-  .model-card p { margin: 2px 0; }
-  .model-card b { color: var(--text); font-weight: 600; }
   .balance-row {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
     font-size: 11.5px; color: var(--muted); margin: 8px 2px 0; line-height: 1.55;
@@ -569,7 +555,7 @@
         <canvas id="ai-erase-view" class="erase-view" hidden></canvas>
         <div id="ai-erase-cap" class="preview-cap">사진을 올리면 여기서 문질러 지울 수 있어(무료).</div>
 
-        <div class="step-head"><span class="step-no">3</span>제미나이로 문제·힌트 정리</div>
+        <div class="step-head"><span class="step-no">3</span>AI로 문제·힌트 정리</div>
         <details id="ai-keys" class="key-panel">
           <summary>Gemini API 키 설정 (무료)</summary>
           <div class="key-body">
@@ -634,7 +620,7 @@
 
         <div id="ai-restore-panel" hidden>
           <details id="ai-paid-keys" class="key-panel">
-            <summary>유료 AI 키 설정 (fal.ai)</summary>
+            <summary>fal.ai API 키 설정 (유료 · GPT Image 2.5 · 약 32원/장)</summary>
             <div class="key-body">
               <div id="fal-key-status" class="key-status">fal.ai: 아직 키 없음</div>
               <div class="input-row">
@@ -646,42 +632,29 @@
                 fal.ai: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.ai/dashboard/keys</a> (최소 $1 충전) · 잔액 <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a><br>
                 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일·서버에는 들어가지 않아.
               </div>
+              <div id="ai-fal-balance-block">
+                <div class="balance-row">
+                  <span id="ai-fal-balance-text">fal.ai 잔액: 확인 전</span>
+                  <button id="ai-fal-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
+                  <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
+                </div>
+                <div class="input-row" style="margin-top:8px">
+                  <input id="ai-fal-baseline" type="number" step="0.01" min="0" inputmode="decimal" placeholder="지금 잔액 직접 입력 ($, 선택 · 예: 1.00)">
+                  <button id="ai-fal-baseline-save" class="btn" type="button">저장</button>
+                </div>
+              </div>
             </div>
           </details>
 
-          <div class="field">
-            <label for="ai-restore-model">복원 모델 (유료 · 1장당 예상)</label>
-            <select id="ai-restore-model">
-              <option value="gpt25m">GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)</option>
-            </select>
-            <div class="restore-note" id="ai-restore-cost"></div>
-            <div class="model-card" id="ai-restore-model-info"></div>
-          </div>
-
           <button id="ai-restore-run" class="btn btn-primary wide" type="button">🖌️ AI 이미지 복원 실행 (유료)</button>
           <div id="ai-restore-status" class="gen-status"></div>
-
-          <div id="ai-fal-balance-block">
-            <div class="balance-row">
-              <span id="ai-fal-balance-text">fal.ai 잔액: 확인 전</span>
-              <button id="ai-fal-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
-              <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
-            </div>
-            <div class="field" style="margin:8px 0 0">
-              <label for="ai-fal-baseline">fal.ai 잔액 직접 입력 ($, 선택)</label>
-              <div class="input-row">
-                <input id="ai-fal-baseline" type="number" step="0.01" min="0" inputmode="decimal" placeholder="예: 1.00">
-                <button id="ai-fal-baseline-save" class="btn" type="button">저장</button>
-              </div>
-            </div>
-          </div>
           <div class="restore-note" id="ai-restore-usage"></div>
         </div>
 
         <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (20자 한 줄)</label>
         <div id="ai-words-panel" hidden>
           <div class="step-head"><span class="step-no">✎</span>영단어장 정리 <small>무료 Gemini · 단어·뜻만</small></div>
-          <button id="ai-words-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 단어장 정리</button>
+          <button id="ai-words-generate" class="btn btn-primary wide" type="button">✨ AI로 단어장 정리</button>
           <div id="ai-words-status" class="gen-status"></div>
           <div class="field">
             <label for="ai-words">단어 목록 (고쳐 쓸 수 있어·한 줄에 하나)</label>
@@ -698,13 +671,13 @@ abandon : 버리다"></textarea>
           </div>
           <p class="hint">사진에서 단어와 핵심 뜻만 뽑아 바로 라벨로 만들어. 오른쪽 C15 바로 인쇄를 누르면 돼.</p>
         </div>
-        <button id="ai-generate" class="btn btn-primary wide" type="button">✨ 제미나이로 문제·힌트 정리</button>
+        <button id="ai-generate" class="btn btn-primary wide" type="button">✨ AI로 문제·힌트 정리</button>
         <button id="ai-restore-hint" class="btn wide" type="button" hidden>✨ 무료 Gemini로 힌트 만들기</button>
         <div id="ai-gen-status" class="gen-status"></div>
 
         <div class="field" id="ai-problem-field">
           <label for="ai-problem">문제 (출력 전에 고쳐 쓸 수 있어)</label>
-          <textarea id="ai-problem" placeholder="제미나이가 읽은 문제가 여기에 들어와. 직접 써도 돼."></textarea>
+          <textarea id="ai-problem" placeholder="AI가 읽은 문제가 여기에 들어와. 직접 써도 돼."></textarea>
         </div>
         <div class="field">
           <label for="ai-hint">힌트</label>
@@ -1145,7 +1118,7 @@ compose : 구성하다"></textarea>
   }
 
   function drawEmptyForTab(tab) {
-    if (tab === "ai") drawCanvasMessage("1) 문제집 사진을 찍거나 올리고\n2) 회전·자르기·스캔 보정한 다음\n3) 제미나이로 문제와 힌트를 정리하면\n여기에 인쇄 라벨이 나와.");
+    if (tab === "ai") drawCanvasMessage("1) 문제집 사진을 찍거나 올리고\n2) 회전·자르기·스캔 보정한 다음\n3) AI로 문제와 힌트를 정리하면\n여기에 인쇄 라벨이 나와.");
     else if (tab === "image") drawCanvasMessage("사진을 올리면 384px 흑백 라벨로\n여기에 바로 보여.");
     else if (tab === "text") drawCanvasMessage("내용을 입력하면\n여기에 미리보기가 나와.\n제목은 비워도 돼.");
     else if (tab === "history") drawCanvasMessage("이전에 인쇄한 라벨이 없어.\n라벨을 인쇄하면 여기에 쌓여.");
@@ -1904,7 +1877,7 @@ compose : 구성하다"></textarea>
     const n = composeWordsLabel($("#ai-words").value, { title });
     const countEl = $("#ai-word-count");
     if (countEl) countEl.textContent = n + "단어";
-    if (!n) drawCanvasMessage("단어장 사진을 올리고\n'제미나이로 단어장 정리'를 누르거나\n아래에 단어를 직접 적어 줘.");
+    if (!n) drawCanvasMessage("단어장 사진을 올리고\n'AI로 단어장 정리'를 누르거나\n아래에 단어를 직접 적어 줘.");
   }
 
   function renderAiLabel() {
@@ -2298,7 +2271,7 @@ compose : 구성하다"></textarea>
     const prompt = GEM.buildPrompt({ hintOnly, includeHint: $("#ai-hint-on").checked });
     btnGenerate.disabled = true;
     const old = btnGenerate.textContent;
-    btnGenerate.textContent = "제미나이가 읽는 중…";
+    btnGenerate.textContent = "AI가 읽는 중…";
     setGenStatus(hintOnly ? "사진을 보고 짧은 힌트를 만드는 중… (5~15초)" : "사진에서 인쇄된 문제만 읽는 중… (5~15초)");
 
     try {
@@ -2332,15 +2305,12 @@ compose : 구성하다"></textarea>
 
   /* ==================== 유료 AI 이미지 복원 (fal.ai · GPT Image 2.5) ==================== */
   const FALKEY = "c15_fal_key";
-  const RMODEL = "c15_restore_model";
+  /* 유료 복원 모드는 GPT Image 2.5(fal.ai) 하나로 고정. 드롭다운 없이 바로 실행한다. */
+  const RESTORE_MODEL_ID = "gpt25m";
+  const restoreModel = () => RESTORE.modelById(RESTORE_MODEL_ID);
   const FAL_BASE_USD = "c15_fal_baseline_usd";
   const FAL_BASE_TS = "c15_fal_baseline_ts";
   const FAL_BASE_COUNT = "c15_fal_baseline_count";
-
-  /* 실제 모델 단가(2026-12-13 확인). 화면 원화는 예상치라 참고용으로 같이 적어 둔다. */
-  const UNIT_NOTE = {
-    gpt25m: "fal GPT Image 2.5 medium $0.0132 + 참조 $0.008"
-  };
 
   const falKey = () => String(loadPref(FALKEY, "") || "").trim();
 
@@ -2363,7 +2333,7 @@ compose : 구성하다"></textarea>
       savePref(key, v);
       $("#" + prefix + "-key-input").value = "";
       refreshPaidKeyStatus();
-      updateRestoreCostText();
+      updateUsageText();
       setRestoreStatus("키를 이 브라우저에만 저장했어. 이제 복원을 실행해 봐.", "ok");
       if (prefix === "fal") refreshFalBalance();
     });
@@ -2371,7 +2341,7 @@ compose : 구성하다"></textarea>
       delPref(key);
       $("#" + prefix + "-key-input").value = "";
       refreshPaidKeyStatus();
-      updateRestoreCostText();
+      updateUsageText();
       setRestoreStatus("저장한 키를 지웠어.");
       if (prefix === "fal") refreshFalBalance();
     });
@@ -2384,49 +2354,7 @@ compose : 구성하다"></textarea>
     el.className = "gen-status show" + (kind ? " " + kind : "");
   }
 
-  const savedRestoreModel = loadPref(RMODEL, "gpt25m");
-  if (RESTORE.MODELS.some((m) => m.id === savedRestoreModel)) $("#ai-restore-model").value = savedRestoreModel;
-  $("#ai-restore-model").addEventListener("change", (e) => {
-    savePref(RMODEL, e.target.value);
-    updateRestoreCostText();
-    const m = RESTORE.modelById(e.target.value);
-    if (m.provider === "fal") {
-      if (falKey()) refreshFalBalance({ silent: true });
-    }
-    if (!falKey()) {
-      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
-    }
-  });
-
-  function updateRestoreCostText() {
-    const m = RESTORE.modelById($("#ai-restore-model").value);
-    const u = RESTORE.loadUsage(storage);
-    const mu = u.byModel[m.id] || { n: 0, krw: 0 };
-    $("#ai-restore-cost").innerHTML =
-      `1장당 예상 <b>${m.krw}원</b>(세금 포함 · 환율 약 ${RESTORE.USD_KRW}원/$) · 이 기기 ${mu.n}회 · 누적 약 ${mu.krw}원` +
-      `<br>단가 확인(2026-12-13): ${UNIT_NOTE[m.id] || ""} · 실제 청구는 fal.ai 대시보드 기준`;
-    updateModelInfoCard(m);
-    updateUsageText();
-    const falBlock = $("#ai-fal-balance-block");
-    if (falBlock) falBlock.hidden = m.provider !== "fal";
-  }
-
-  /** 고른 모델의 특성·장단점을 배지 + 한두 줄 카드로 보여 준다(모바일 포함). */
-  function updateModelInfoCard(m) {
-    const box = $("#ai-restore-model-info");
-    if (!box) return;
-    const info = RESTORE.modelInfo(m.id);
-    const badges = [
-      `<span class="badge cost">${m.krw}원/장</span>`,
-      `<span class="badge">${info.provider}</span>`
-    ].concat((info.tags || []).map((t) => `<span class="badge hot">${t}</span>`));
-    box.innerHTML =
-      `<div class="badges">${badges.join("")}</div>` +
-      `<p><b>장점</b> ${info.pros}</p>` +
-      `<p><b>단점</b> ${info.cons}</p>`;
-  }
-
-  /* fal.ai 잔액 */
+  /* 잔액·사용량 한 줄 (요금은 모델 단가가 아니라 fal.ai 대시보드 기준으로 확인) */  /* fal.ai 잔액 */
   let falBalanceDone = false;
 
   async function refreshFalBalance(opts) {
@@ -2459,32 +2387,23 @@ compose : 구성하다"></textarea>
       el.innerHTML = `fal.ai 잔액 자동 조회 불가(${why}) · <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a>에서 확인하고 아래에 직접 넣어 줘`;
     }
     updateUsageText();
-    if (!o.silent) updateRestoreCostText();
+    if (!o.silent) updateUsageText();
   }
 
   function updateUsageText() {
     const el = $("#ai-restore-usage");
     if (!el) return;
     const u = RESTORE.loadUsage(storage);
-    const m = RESTORE.modelById($("#ai-restore-model").value);
     const parts = [`이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`];
-    if (u.falCount) parts.push(`그중 fal.ai ${u.falCount}회 · 약 ${u.falKrw}원`);
-    if (m.provider !== "fal") {
-      el.innerHTML = parts.join("<br>");
-      return;
-    }
     const rawBase = loadPref(FAL_BASE_USD, "");
     const baseUsd = Number(rawBase);
     if (rawBase !== "" && isFinite(baseUsd) && baseUsd >= 0) {
       const baseCount = Number(loadPref(FAL_BASE_COUNT, "0")) || 0;
       const spent = Math.max(0, u.falCount - baseCount) * RESTORE.FAL_USD_PER_IMAGE;
       const remain = Math.max(0, baseUsd - spent);
-      const ts = Number(loadPref(FAL_BASE_TS, "0")) || 0;
-      parts.push(`직접 입력한 기준 <b>$${baseUsd.toFixed(2)}</b>${ts ? " (" + fmtTs(ts) + ")" : ""} → 남은 약 <b>$${remain.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(remain)}장</b>`);
-    } else {
-      parts.push("자동 조회가 될 때는 그 잔액을, 안 되면 fal.ai/dashboard/billing 의 지금 잔액을 $로 넣어 두면 남은 장수를 계산해.");
+      parts.push(`남은 약 <b>$${remain.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(remain)}장</b>`);
     }
-    el.innerHTML = parts.join("<br>");
+    el.innerHTML = parts.join(" · ");
   }
 
   $("#ai-fal-baseline-save").addEventListener("click", () => {
@@ -2592,7 +2511,6 @@ compose : 구성하다"></textarea>
     }
     refreshKeyStatus();
     refreshPaidKeyStatus();
-    updateRestoreCostText();
     updateUsageText();
     if (falKey()) refreshFalBalance({ silent: true });
     return { cancelled: false, applied: applied, balance: balance };
@@ -2772,7 +2690,6 @@ compose : 구성하다"></textarea>
     if (words) { renderAiWordsLabel(); return; }
     if (!restore) return;
     refreshPaidKeyStatus();
-    updateRestoreCostText();
     updateUsageText();
     if (!falKey()) {
       setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
@@ -2785,11 +2702,11 @@ compose : 구성하다"></textarea>
   const btnRestore = $("#ai-restore-run");
   btnRestore.addEventListener("click", async () => {
     if (btnRestore.disabled) return;
-    const m = RESTORE.modelById($("#ai-restore-model").value);
+    const m = restoreModel();
     const key = falKey();
     if (!key) {
       $("#ai-paid-keys").open = true;
-      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 '유료 AI 키 설정'을 열고 키를 저장해 줘.", "err");
+      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 'fal.ai API 키 설정'을 열고 키를 저장해 줘.", "err");
       return;
     }
     if (!aiEditor.hasPhoto()) {
@@ -2832,9 +2749,8 @@ compose : 구성하다"></textarea>
       const u = RESTORE.recordUsage(storage, m.id, m.krw, m.provider);
       const secs = Math.round((Date.now() - t0) / 1000);
       setRestoreStatus(`복원 완료 · ${m.short} · ${secs}초 · 이 기기 누적 ${u.count}회/${u.krw}원. 필요하면 아래 지우개로 더 다듬어.`, "ok");
-      updateRestoreCostText();
       updateUsageText();
-      if (m.provider === "fal") refreshFalBalance({ silent: true });
+      refreshFalBalance({ silent: true });
     } catch (e) {
       setRestoreStatus(e && e.message ? e.message : String(e), "err");
     } finally {
@@ -2964,7 +2880,7 @@ compose : 구성하다"></textarea>
     if (!payload) { setWordsStatus("보정한 사진이 아직 없어. 사진을 다시 올려 줘.", "err"); return; }
     btnWords.disabled = true;
     const old = btnWords.textContent;
-    btnWords.textContent = "제미나이가 단어를 뽑는 중…";
+    btnWords.textContent = "AI가 단어를 뽑는 중…";
     setWordsStatus("사진에서 단어와 핵심 뜻을 뽑는 중… (5~20초)");
     try {
       const r = await GEM.requestWithFallback({

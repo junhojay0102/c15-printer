@@ -1290,6 +1290,10 @@ def file_checks(results):
     results.append(("기존 텍스트·영단어·회독·절취선 유지",
                     'id="ai-problem"' in html and 'data-aimode="words"' in html and 'id="ai-rounds"' in html and
                     'id="ai-cutline"' in html, ""))
+    results.append(("UI 문구는 'AI로'로 통일(제미나이 제거)", "제미나이" not in html and
+                    "AI로 문제·힌트 정리" in html and "AI로 단어장 정리" in html and "AI가 읽은 문제" in html, ""))
+    results.append(("Gemini API 키 라벨은 그대로", "<summary>Gemini API 키 설정 (무료)</summary>" in html and
+                    "aistudio.google.com/apikey" in html, ""))
 
     # 지우개 흰색 동기화
     results.append(("지우개 실시간 흑백 동기", "function paintLabelWhite(" in html and "ERASE.mapRadius(" in html and
@@ -1305,17 +1309,20 @@ def file_checks(results):
 
     # 유료 AI 이미지 복원
     results.append(("AI 복원 3번째 모드", 'data-aimode="restore"' in html and 'id="ai-restore-panel"' in html, ""))
-    results.append(("복원 모델 옵션 1개(GPT Image 2.5)", "GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)" in html and
-                    html.count('<option value="gpt25m"') == 1 and
+    results.append(("복원 모델 드롭다운 없이 GPT Image 2.5 고정", 'id="ai-restore-model"' not in html and
+                    'const RESTORE_MODEL_ID = "gpt25m"' in html and "const m = restoreModel();" in html and
                     not re.search(r'value="(klein9b|qwen|flux2pro)"', html), ""))
+    results.append(("복원 키 설정은 details 한 줄(단가 포함)", 'id="ai-paid-keys"' in html and
+                    "<summary>fal.ai API 키 설정 (유료 · GPT Image 2.5 · 약 32원/장)</summary>" in html, ""))
+    results.append(("모델 설명 카드·단가 확인일 제거", "model-card" not in html and 'id="ai-restore-model-info"' not in html and
+                    'id="ai-restore-cost"' not in html and "단가 확인(2026-12-13)" not in html, ""))
     results.append(("DeepInfra 키 입력칸 제거", 'id="di-key-input"' not in html and "DeepInfra" not in html and "deepinfra" not in html, ""))
-    results.append(("모델 특성 카드", 'id="ai-restore-model-info"' in html and "model-card" in html, ""))
     results.append(("유료 키 필요 안내", "유료 API 키 설정 필요" in html, ""))
     results.append(("fal 키만 localStorage", "c15_fal_key" in html and "c15_deepinfra_key" not in html, ""))
     results.append(("fal 잔액 표시·충전 링크", 'id="ai-fal-balance-text"' in html and "fal.ai/dashboard/billing" in html, ""))
-    results.append(("fal 잔액은 fal 모델에서만", 'id="ai-fal-balance-block"' in html and 'falBlock.hidden = m.provider !== "fal"' in html, ""))
+    results.append(("fal 잔액은 키 설정 안에", 'id="ai-fal-balance-block"' in html and "falBlock.hidden" not in html, ""))
     results.append(("fal 잔액 수동 입력", 'id="ai-fal-baseline"' in html and "c15_fal_baseline_usd" in html, ""))
-    results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html, ""))
+    results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html and "이 기기 유료 복원 <b>" in html, ""))
     results.append(("복원 실행 전 확인창", "유료 AI 복원을 실행할까" in html, ""))
     results.append(("무료 Gemini 힌트 덧붙이기", 'id="ai-restore-hint"' in html, ""))
     results.append(("키 하드코딩 없음", not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", html) and
