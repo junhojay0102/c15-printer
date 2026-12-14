@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.3"
-CACHE = "c15-printer-v13"
+VERSION = "1.1.4"
+CACHE = "c15-printer-v14"
 
 JS_BOOT = r"""
 var __out = [];
@@ -284,36 +284,27 @@ JS_TESTS = r"""
   check("반시계 회전(270°) 좌표", rotCcw[0].pts[0][0] === 0 && rotCcw[0].pts[0][1] === 1, JSON.stringify(rotCcw[0].pts));
   check("원본 획은 보존", JSON.stringify([[1, 0]]) === JSON.stringify([[1, 0]]));
 
-  /* ---------------- 유료 AI 이미지 복원 (restore.js) ---------------- */
-  check("복원 모델 4종", RS.MODELS.length === 4, RS.MODELS.length);
-  check("모델 id 순서", RS.MODELS.map(function (m) { return m.id; }).join(",") === "klein9b,qwen,flux2pro,gpt25m",
+  /* ---------------- 유료 AI 이미지 복원 (restore.js · GPT Image 2.5 하나) ---------------- */
+  check("복원 모델 1종(GPT Image 2.5)", RS.MODELS.length === 1 && RS.MODELS[0].id === "gpt25m",
     RS.MODELS.map(function (m) { return m.id; }).join(","));
-  check("1장당 예상 원화 22/54/66/32",
-    RS.MODELS.map(function (m) { return m.krw; }).join("/") === "22/54/66/32",
-    RS.MODELS.map(function (m) { return m.krw; }).join("/"));
-  check("Qwen 공시 단가 $0.03715 = 출력 0.0344 + 입력 0.00275", RS.modelById("qwen").usd === 0.0372, RS.modelById("qwen").usd);
-  check("FLUX.2 Pro 1MP 편집 $0.045 = 입력 0.015 + 출력 0.030", RS.modelById("flux2pro").usd === 0.045, RS.modelById("flux2pro").usd);
+  check("DeepInfra 모델 3종 제거",
+    !RS.MODELS.some(function (m) { return m.provider === "deepinfra"; }) &&
+    !RS.MODELS.some(function (m) { return /klein9b|qwen|flux2pro/.test(m.id); }),
+    RS.MODELS.map(function (m) { return m.id; }).join(","));
+  check("1장당 예상 원화 32원", RS.modelById("gpt25m").krw === 32, RS.modelById("gpt25m").krw);
   check("환율 1,325원/$ · 부가세 10% 로 원화 계산 일치",
-    RS.USD_KRW === 1325 && RS.MODELS.every(function (m) { return Math.round(m.usd * 1.1 * RS.USD_KRW) === m.krw; }),
-    RS.USD_KRW + " · " + RS.MODELS.map(function (m) {
-      return m.id + " " + m.krw + "원(계산 " + (m.usd * 1.1 * RS.USD_KRW).toFixed(2) + ")";
-    }).join(", "));
-  check("Qwen 라벨도 54원", RS.modelById("qwen").label.indexOf("54원/장") >= 0, RS.modelById("qwen").label);
-  check("제공자 매핑(3 DeepInfra + 1 fal)",
-    RS.MODELS.filter(function (m) { return m.provider === "deepinfra"; }).length === 3 &&
-    RS.modelById("gpt25m").provider === "fal", RS.providerOf("gpt25m"));
-  check("DeepInfra 모델 id",
-    RS.modelById("klein9b").model === "black-forest-labs/FLUX-2-klein-9b" &&
-    RS.modelById("qwen").model === "Qwen/Qwen-Image-3.0-Pro" &&
-    RS.modelById("flux2pro").model === "black-forest-labs/FLUX-2-pro",
-    RS.modelById("qwen").model);
+    RS.USD_KRW === 1325 && Math.round(RS.MODELS[0].usd * 1.1 * RS.USD_KRW) === RS.MODELS[0].krw,
+    RS.USD_KRW + " · " + (RS.MODELS[0].usd * 1.1 * RS.USD_KRW).toFixed(2));
   check("fal 모델 id", RS.modelById("gpt25m").model === "openai/gpt-image-2.5/flare/edit", RS.modelById("gpt25m").model);
-  check("모르는 모델 id 폴백", RS.modelById("nope").id === "klein9b");
+  check("제공자 = fal", RS.providerOf("gpt25m") === "fal", RS.providerOf("gpt25m"));
+  check("모르는 모델 id 폴백 → gpt25m", RS.modelById("nope").id === "gpt25m");
+  check("DeepInfra 코드 제거(fal 단일)",
+    !RS.DEEPINFRA_URL && !RS.deepInfraSize && !RS.buildDeepInfraFields && !RS.parseDeepInfra && !RS.requestDeepInfra,
+    Object.keys(RS).filter(function (k) { return /deep/i.test(k); }).join(","));
   var info = RS.modelInfo("gpt25m");
   check("모델 특성 카드(장점·단점·배지)",
     /\S/.test(info.pros) && /\S/.test(info.cons) && info.tags.length > 0 && /fal/.test(info.provider),
     info.tags.join(","));
-  check("모든 모델에 특성 카드", RS.MODELS.every(function (m) { return m.note && /\S/.test(m.note.pros) && /\S/.test(m.note.cons); }));
   check("복원 프롬프트: 필기만 지우기",
     /손글씨/.test(RS.RESTORE_PROMPT) && /지워/.test(RS.RESTORE_PROMPT) && /왜곡/.test(RS.RESTORE_PROMPT) && /인쇄/.test(RS.RESTORE_PROMPT));
 
@@ -324,32 +315,12 @@ JS_TESTS = r"""
   var split = RS.splitDataUri("data:image/jpeg;base64,QUJD");
   check("데이터 URI 분해", split.base64 === "QUJD" && split.mime === "image/jpeg", split.mime);
 
-  check("출력 크기: 세로 사진 → 1024x1536", RS.deepInfraSize(1000, 1500) === "1024x1536", RS.deepInfraSize(1000, 1500));
-  check("출력 크기: 가로 사진 → 1536x1024", RS.deepInfraSize(2000, 1000) === "1536x1024", RS.deepInfraSize(2000, 1000));
-  check("출력 크기: 정사각 → 1024x1024", RS.deepInfraSize(1000, 1000) === "1024x1024", RS.deepInfraSize(1000, 1000));
-  check("출력 크기: 값 없으면 정사각", RS.deepInfraSize() === "1024x1024");
-
-  var diFields = RS.buildDeepInfraFields({ model: "m/x", prompt: "p", size: "1024x1536" });
-  var fieldMap = {};
-  diFields.forEach(function (f) { fieldMap[f[0]] = f[1]; });
-  check("DeepInfra 필드: model/prompt/n/size",
-    fieldMap.model === "m/x" && fieldMap.prompt === "p" && fieldMap.n === "1" && fieldMap.size === "1024x1536",
-    JSON.stringify(fieldMap));
-  check("DeepInfra 필드: b64_json 응답 요구", fieldMap.response_format === "b64_json", fieldMap.response_format);
-
   var falBody = RS.buildFalBody({ prompt: "p", imageUrl: "data:image/png;base64,QUJD" });
   check("fal 본문: medium·auto·png·1장",
     falBody.quality === "medium" && falBody.image_size === "auto" && falBody.output_format === "png" && falBody.num_images === 1,
     [falBody.quality, falBody.image_size, falBody.output_format].join("/"));
   check("fal 본문: 참조 이미지 1개", falBody.image_urls.length === 1 && falBody.image_urls[0].indexOf("data:image/png;base64,") === 0);
   check("fal 본문: sync_mode(바로 결과 받기)", falBody.sync_mode === true);
-
-  var diOk = RS.parseDeepInfra({ data: [{ b64_json: "QUJD" }] });
-  check("DeepInfra 응답 b64", diOk.base64 === "QUJD");
-  check("DeepInfra 응답 url", RS.parseDeepInfra({ data: [{ url: "https://x/y.png" }] }).url === "https://x/y.png");
-  var diErr = null;
-  try { RS.parseDeepInfra({ data: [] }); } catch (e) { diErr = e; }
-  check("DeepInfra 빈 응답 거부", diErr && /이미지/.test(diErr.message), diErr && diErr.message);
 
   var falOk = RS.parseFal({ images: [{ url: "https://v3b.fal.media/a.png", content_type: "image/png" }] });
   check("fal 응답 url", falOk.url === "https://v3b.fal.media/a.png", falOk.url);
@@ -359,15 +330,14 @@ JS_TESTS = r"""
   try { RS.parseFal({}); } catch (e) { falErr = e; }
   check("fal 빈 응답 거부", falErr && /이미지/.test(falErr.message));
 
-  check("오류 안내: DeepInfra 401", /DeepInfra/.test(RS.errorMessage("deepinfra", 401, '{"detail":"User is not authorized"}')),
-    RS.errorMessage("deepinfra", 401, '{"detail":"User is not authorized"}'));
-  check("오류 안내: fal 401", /fal\.ai/.test(RS.errorMessage("fal", 401, '{"detail":"bad key"}')));
-  check("오류 안내: fal 잔액 부족", /잔액/.test(RS.errorMessage("fal", 403, '{"detail":"User is locked. Reason: Exhausted balance."}')),
-    RS.errorMessage("fal", 403, '{"detail":"User is locked. Reason: Exhausted balance."}'));
-  check("오류 안내: fal 권한 없음", /권한/.test(RS.errorMessage("fal", 403, '{"error":{"message":"Access denied"}}')));
-  check("오류 안내: 요청 형식 400", /형식/.test(RS.errorMessage("deepinfra", 400, '{"detail":"bad request"}')));
-  check("오류 안내: 5xx 재시도", /다시 시도/.test(RS.errorMessage("deepinfra", 503, "busy")));
-  check("오류 안내: 429 대기", /초 뒤에/.test(RS.errorMessage("fal", 429, '{"detail":"rate"}')));
+  check("오류 안내: fal 401", /fal\.ai/.test(RS.errorMessage(401, '{"detail":"bad key"}')),
+    RS.errorMessage(401, '{"detail":"bad key"}'));
+  check("오류 안내: fal 잔액 부족", /잔액/.test(RS.errorMessage(403, '{"detail":"User is locked. Reason: Exhausted balance."}')),
+    RS.errorMessage(403, '{"detail":"User is locked. Reason: Exhausted balance."}'));
+  check("오류 안내: fal 권한 없음", /권한/.test(RS.errorMessage(403, '{"error":{"message":"Access denied"}}')));
+  check("오류 안내: 요청 형식 400", /형식/.test(RS.errorMessage(400, '{"detail":"bad request"}')));
+  check("오류 안내: 5xx 재시도", /다시 시도/.test(RS.errorMessage(503, "busy")));
+  check("오류 안내: 429 대기", /초 뒤에/.test(RS.errorMessage(429, '{"detail":"rate"}')));
 
   check("잔액 파싱: credits.current_balance", RS.parseBalance({ credits: { current_balance: 24.5, currency: "USD" } }) === 24.5);
   check("잔액 파싱: balance 문자열", RS.parseBalance({ balance: "1.20" }) === 1.2);
@@ -380,13 +350,142 @@ JS_TESTS = r"""
   var ust = fakeStorage(0);
   var u0 = RS.loadUsage(ust);
   check("사용 기록 비어 있음", u0.count === 0 && u0.krw === 0 && u0.falCount === 0);
-  RS.recordUsage(ust, "klein9b", 22, "deepinfra");
+  RS.recordUsage(ust, "gpt25m", 32, "fal");
   var u1 = RS.recordUsage(ust, "gpt25m", 32, "fal");
-  check("사용 기록 누적", u1.count === 2 && u1.krw === 54 && u1.falCount === 1 && u1.falKrw === 32,
+  check("사용 기록 누적", u1.count === 2 && u1.krw === 64 && u1.falCount === 2 && u1.falKrw === 64,
     [u1.count, u1.krw, u1.falCount].join("/"));
-  check("모델별 사용 기록", u1.byModel.klein9b.n === 1 && u1.byModel.gpt25m.krw === 32);
-  check("사용 기록 다시 읽기", RS.loadUsage(ust).byModel.gpt25m.n === 1);
+  check("모델별 사용 기록", u1.byModel.gpt25m.n === 2 && u1.byModel.gpt25m.krw === 64);
+  check("사용 기록 다시 읽기", RS.loadUsage(ust).byModel.gpt25m.n === 2);
   check("망가진 기록은 빈 값", RS.loadUsage({ getItem: function () { return "{oops"; } }).count === 0);
+  /* ---------------- 그래프·도형 (graph.js) ---------------- */
+  var GR = globalThis.C15Graph;
+  check("그래프 모듈 로드", !!GR && GR.VERSION === "1.0.0", GR && GR.VERSION);
+  check("수식: 2x+1 (x=3)", GR.evaluate("2x+1", 3) === 7, GR.evaluate("2x+1", 3));
+  check("수식: x^2-4 (x=3)", GR.evaluate("x^2-4", 3) === 5);
+  check("수식: -x^2 (x=3) = -(x^2)", GR.evaluate("-x^2", 3) === -9, GR.evaluate("-x^2", 3));
+  check("수식: 2^3^2 오른쪽 결합", GR.evaluate("2^3^2", 0) === 512, GR.evaluate("2^3^2", 0));
+  check("수식: sqrt·sin·abs·pi", GR.evaluate("sqrt(x)", 16) === 4 && Math.abs(GR.evaluate("sin(pi/2)", 0) - 1) < 1e-12 &&
+    GR.evaluate("abs(-3)", 0) === 3, GR.evaluate("sin(pi/2)", 0));
+  check("수식: 암시적 곱 3(x+1)", GR.evaluate("3(x+1)", 2) === 9);
+  check("수식: 함수 괄호 생략 2 sin x", Math.abs(GR.evaluate("2 sin x", Math.PI / 2) - 2) < 1e-12);
+  check("수식: 나눗셈", GR.evaluate("x/2", 3) === 1.5);
+  var unsafe = ["alert(1)", "window.x", "x++", "$x", "1,2", "Math.sqrt(x)", "x..2", "eval(x)"];
+  var unsafeOk = unsafe.every(function (src) {
+    try { GR.parse(src); return false; } catch (e) { return e && e.name === "C15GraphError"; }
+  });
+  check("위험한 식은 거부(eval·속성·쉼표)", unsafeOk, unsafe.join(" "));
+
+  var dg = GR.normalize({
+    type: "graph",
+    xRange: [4, -4],
+    yRange: [-6, 6],
+    functions: [{ expr: "x^2-4", label: "y=x^2-4" }],
+    asymptotes: [{ type: "horizontal", value: 2 }],
+    points: [{ x: 2, y: 0, label: "A" }],
+    sourceBox: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 }
+  });
+  check("설계도 정리: 뒤집힌 범위 보정", dg && dg.xRange[0] === -4 && dg.xRange[1] === 4, dg && dg.xRange.join(","));
+  check("설계도 요약", GR.summary(dg).indexOf("y=x²-4") >= 0 && GR.summary(dg).indexOf("그래프") === 0, GR.summary(dg));
+  check("sourceBox 0~1 유지", dg.sourceBox.x === 0.1 && dg.sourceBox.h === 0.5, JSON.stringify(dg.sourceBox));
+  check("설계도 없으면 null", GR.normalize(null) === null && GR.normalize({}) === null && GR.normalize("아무 말") === null);
+  var dBad = GR.normalize({ type: "graph", functions: [{ expr: "alert(1)" }, { expr: "x" }] });
+  check("잘못된 식은 그 함수만 버림", dBad && dBad.functions.length === 1 && dBad.functions[0].expr === "x",
+    dBad && dBad.functions.length);
+  var dMany = GR.normalize({
+    type: "graph",
+    functions: [{ expr: "x" }, { expr: "x^2" }, { expr: "x^3" }, { expr: "x^4" }, { expr: "x^5" }],
+    points: new Array(30).fill(0).map(function (_, i) { return { x: i, y: i }; })
+  });
+  check("함수 4개·점 14개로 자름", dMany && dMany.functions.length === 4 && dMany.points.length === 14,
+    dMany && [dMany.functions.length, dMany.points.length].join("/"));
+
+  var pl = GR.plan(dg, { width: 360 });
+  check("plan 크기(360폭·높이 120~320)", pl && pl.width === 360 && pl.height >= 120 && pl.height <= 320, pl && pl.height);
+  var opKinds = {};
+  pl.ops.forEach(function (o) { opKinds[o.k] = (opKinds[o.k] || 0) + 1; });
+  check("축 화살표 2개", opKinds.arrow === 2, opKinds.arrow);
+  check("격자 점선 그리기", opKinds.dotline > 0, opKinds.dotline);
+  check("함수 곡선 경로", opKinds.path === 1 && pl.ops.filter(function (o) { return o.k === "path"; })[0].w === 2.5);
+  check("점근선 1.5px 점선", (opKinds.dash || 0) === 1 && pl.ops.filter(function (o) { return o.k === "dash"; })[0].w === 1.5);
+  check("점·라벨", opKinds.dot === 1 && opKinds.text > 0);
+  var inside = pl.ops.every(function (o) {
+    var xs = [o.x0, o.x1, o.cx, o.x].filter(function (v) { return typeof v === "number"; });
+    var ys = [o.y0, o.y1, o.cy, o.y].filter(function (v) { return typeof v === "number"; });
+    if (o.pts) o.pts.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); });
+    return xs.every(function (v) { return v >= -1 && v <= pl.width + 1; }) &&
+      ys.every(function (v) { return v >= -1 && v <= pl.height + 1; });
+  });
+  check("모든 좌표가 캔버스 안", inside);
+
+  var plOg = GR.plan(GR.normalize({ type: "graph", xRange: [-4, 4], yRange: [-4, 4], functions: [{ expr: "x" }], points: [{ x: 0, y: 0 }] }), { width: 360 });
+  var origin = plOg.ops.filter(function (o) { return o.k === "dot"; })[0];
+  check("원점(0,0) → 가운데", Math.abs(origin.cx - 180) <= 2 && Math.abs(origin.cy - 160) <= 2, [origin.cx, origin.cy].join(","));
+  check("축 굵기 2px", plOg.ops.filter(function (o) { return o.k === "arrow"; })[0].w === 2);
+
+  var dGeo = GR.normalize({
+    type: "geometry",
+    polygons: [{ points: [[0, 0], [4, 0], [0, 3]], label: "ABC" }],
+    circles: [{ cx: 1, cy: 1, r: 0.8, label: "O" }],
+    segments: [{ x1: 0, y1: 0, x2: 4, y2: 0 }]
+  });
+  var plGeo = GR.plan(dGeo, { width: 360 });
+  var circ = plGeo.ops.filter(function (o) { return o.k === "circle"; })[0];
+  check("도형: 원은 정원(가로·세로 같은 배율)", plGeo.meta.sx === plGeo.meta.sy, [plGeo.meta.sx, plGeo.meta.sy].join("/"));
+  check("도형: 원 반지름 픽셀", circ.r > 10 && circ.r < 80, circ.r);
+  check("도형: 다각형 2.5px", plGeo.ops.filter(function (o) { return o.k === "poly"; })[0].w === 2.5);
+  check("도형: 격자 기본 꺼짐", !plGeo.ops.some(function (o) { return o.k === "dotline"; }));
+  check("도형: 축 기본 켜짐", plGeo.ops.filter(function (o) { return o.k === "arrow"; }).length === 2);
+
+  var fakeCalls = { text: 0, stroke: 0, fillRect: 0 };
+  var fakeCtx = {
+    save: function () {}, restore: function () {}, beginPath: function () {}, closePath: function () {},
+    moveTo: function () {}, lineTo: function () {}, arc: function () {}, setLineDash: function () {},
+    stroke: function () { fakeCalls.stroke++; }, fill: function () {},
+    fillRect: function () { fakeCalls.fillRect++; }, fillText: function () { fakeCalls.text++; },
+    font: "", textAlign: "", textBaseline: "", lineWidth: 0, lineCap: "", lineJoin: "", strokeStyle: "", fillStyle: ""
+  };
+  GR.draw(fakeCtx, pl);
+  check("draw(): 흰 배경·선·글자", fakeCalls.fillRect === 1 && fakeCalls.stroke > 0 && fakeCalls.text > 0,
+    JSON.stringify(fakeCalls));
+
+  check("사진 그림 상자(0~1 → 픽셀)", (function () {
+    var b = GR.cropBoxPx({ x: 0.1, y: 0.2, w: 2, h: 0.3 }, 100, 50);
+    return b.x === 10 && b.y === 10 && b.w === 90 && b.h === 15;
+  })());
+  check("라벨 위첨자 변환", GR.prettyLabel("y=x^2-4") === "y=x²-4" && GR.prettyLabel("y=sqrt(x)") === "y=√(x)");
+
+  /* ---------------- 지우개: 원본·흑백 동시 흰색 ---------------- */
+  var er = rgbaFromGray(120, 80, function (x, y) { return (x > 30 && x < 90 && y > 20 && y < 60) ? 40 : 200; });
+  var erStroke = E.newStroke(10);
+  E.addPoint(erStroke, 10, 40);
+  E.addPoint(erStroke, 110, 40);
+  E.applyStroke(er, erStroke);
+  check("지우개: 원본 사진이 흰색", grayAt(er, 60, 40) === 255 && grayAt(er, 10, 40) === 255);
+  var erDoc = SC.processScan(er, { mode: "document", strength: 60 });
+  check("지우개: 문서 보정(흑백)도 흰색", grayAt(erDoc, 60, 40) === 255, grayAt(erDoc, 60, 40));
+  var erBin = SC.binarizeThreshold(er, 150);
+  check("지우개: 직접 이진화도 흰색", grayAt(erBin, 60, 40) === 255);
+  var erLabel = SC.toWidth(er, 384);
+  check("지우개: 384px 라벨도 흰색",
+    grayAt(erLabel, Math.round(60 * 384 / 120), Math.round(40 * 384 / 80)) === 255,
+    grayAt(erLabel, Math.round(60 * 384 / 120), Math.round(40 * 384 / 80)));
+  var lp = E.mapPoint(10, 40, { x: 4, y: 6, w: 100, h: 50 }, { width: 200, height: 100 });
+  check("지우개 좌표 → 라벨 좌표", lp.x === 12 && lp.y === 68, JSON.stringify(lp));
+  check("지우개 브러시 반지름 축소", E.mapRadius(10, { x: 0, y: 0, w: 100, h: 100 }, { width: 50, height: 50 }) === 5);
+  var er2 = rgbaFromGray(40, 40, function () { return 40; });
+  E.applyStrokes(er2, [E.newStroke(4)]);
+  check("빈 획은 아무것도 안 칠함", grayAt(er2, 20, 20) === 40);
+
+  /* ---------------- MXW01 자동 연결(protocol.js) ---------------- */
+  var PR = globalThis.C15Proto;
+  check("프로토콜 모듈 로드", !!PR && !!PR.pickSingleMxw01);
+  check("MXW01 이름 판별", PR.isMxw01Name("MXW01") && PR.isMxw01Name("MXW01-A1B2") && PR.isMxw01Name("mxw 01") &&
+    !PR.isMxw01Name("JBL Flip") && !PR.isMxw01Name(""));
+  check("MXW01 1대면 자동 선택", (PR.pickSingleMxw01([{ name: "MXW01" }, { name: "Galaxy Buds" }]) || {}).name === "MXW01");
+  check("MXW01 2대면 직접 고르기", PR.pickSingleMxw01([{ name: "MXW01" }, { name: "MXW01-2" }]) === null);
+  check("MXW01 없으면 null", PR.pickSingleMxw01([]) === null && PR.pickSingleMxw01(null) === null &&
+    PR.pickSingleMxw01([{ name: "" }, null]) === null);
+
   /* ---------------- Gemini (동기 부분) ---------------- */
   var prompt = G.buildPrompt({ includeHint: true });
   check("프롬프트: 손글씨 무시 지시", /손글씨/.test(prompt) && /무시/.test(prompt));
@@ -552,30 +651,7 @@ JS_TESTS = r"""
       try { G.extractText({ promptFeedback: { blockReason: "SAFETY" } }); } catch (e) { blockErr = e; }
       check("차단 응답 안내", blockErr && /차단/.test(blockErr.message));
 
-      /* ---- 유료 복원 호출(모의 fetch) ---- */
-      var diCalls = [];
-      var FakeForm = function () { this.entries = []; };
-      FakeForm.prototype.append = function (k, v, name) { this.entries.push([k, v, name]); };
-      var FakeBlob = function (parts, opts) { this.parts = parts; this.type = (opts && opts.type) || ""; };
-      var diFetch = function (url, init) {
-        diCalls.push({ url: url, init: init });
-        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":[{"b64_json":"QUJD"}]}'); } });
-      };
-      var di = await RS.requestDeepInfra({
-        apiKey: "di-test", model: "black-forest-labs/FLUX-2-klein-9b",
-        imageBase64: "QUJD", mime: "image/png", width: 1000, height: 1500,
-        fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob
-      });
-      check("DeepInfra 호출 결과", di.base64 === "QUJD" && di.provider === "deepinfra", di.base64);
-      check("DeepInfra 주소", diCalls[0].url === RS.DEEPINFRA_URL && /\/v1\/openai\/images\/edits$/.test(diCalls[0].url), diCalls[0].url);
-      check("DeepInfra Bearer 인증", diCalls[0].init.headers.Authorization === "Bearer di-test");
-      var entries = diCalls[0].init.body.entries;
-      var em = {};
-      entries.forEach(function (e) { em[e[0]] = e; });
-      check("DeepInfra 폼: model·size", em.model[1] === "black-forest-labs/FLUX-2-klein-9b" && em.size[1] === "1024x1536", em.size[1]);
-      check("DeepInfra 폼: image 파일(png)", !!em.image && em.image[2] === "label.png" && em.image[1].type === "image/png", em.image && em.image[2]);
-      check("DeepInfra 폼: Content-Type 직접 지정 안 함", !Object.prototype.hasOwnProperty.call(diCalls[0].init.headers, "Content-Type"));
-
+      /* ---- 유료 복원 호출(모의 fetch, fal 단일) ---- */
       var falCalls = [];
       var falFetch = function (url, init) {
         falCalls.push({ url: url, init: init });
@@ -589,14 +665,9 @@ JS_TESTS = r"""
       check("fal 본문 data URI", fb.image_urls[0] === "data:image/jpeg;base64,QUJD", String(fb.image_urls[0]).slice(0, 24));
       check("fal 본문 quality medium", fb.quality === "medium");
 
-      var editFal = await RS.edit({ modelId: "gpt25m", apiKey: "k:s", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
-      check("edit(): fal 라우팅", editFal.provider === "fal");
-      var editDi = await RS.edit({ modelId: "flux2pro", apiKey: "k", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob });
-      check("edit(): DeepInfra 라우팅", editDi.provider === "deepinfra");
+      var editAny = await RS.edit({ modelId: "nope", apiKey: "k:s", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
+      check("edit(): 어떤 id 든 fal 로", editAny.provider === "fal" && editAny.model === "openai/gpt-image-2.5/flare/edit", editAny.model);
 
-      var noKeyDi = null;
-      try { await RS.requestDeepInfra({ imageBase64: "QUJD", fetchImpl: diFetch, FormDataImpl: FakeForm, BlobImpl: FakeBlob }); } catch (e) { noKeyDi = e; }
-      check("키 없이 DeepInfra 거부", noKeyDi && /키/.test(noKeyDi.message), noKeyDi && noKeyDi.message);
       var noKeyFal = null;
       try { await RS.requestFal({ imageBase64: "QUJD", fetchImpl: falFetch }); } catch (e) { noKeyFal = e; }
       check("키 없이 fal 거부", noKeyFal && /키/.test(noKeyFal.message));
@@ -605,14 +676,11 @@ JS_TESTS = r"""
       try { await RS.requestFal({ apiKey: "k", imageBase64: "QUJD", fetchImpl: function () { return Promise.reject(new Error("Failed to fetch")); } }); } catch (e) { netFal = e; }
       check("fal 네트워크 오류 한국어", netFal && /연결/.test(netFal.message), netFal && netFal.message);
 
-      var di401 = null;
+      var fal401 = null;
       try {
-        await RS.requestDeepInfra({
-          apiKey: "k", imageBase64: "QUJD", FormDataImpl: FakeForm, BlobImpl: FakeBlob,
-          fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"detail":"User is not authorized to access this resource"}'); } }); }
-        });
-      } catch (e) { di401 = e; }
-      check("DeepInfra 401 안내", di401 && /DeepInfra/.test(di401.message) && di401.status === 401, di401 && di401.message);
+        await RS.requestFal({ apiKey: "k", imageBase64: "QUJD", fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"detail":"Invalid key"}'); } }); } });
+      } catch (e) { fal401 = e; }
+      check("fal 401 안내", fal401 && /fal\.ai/.test(fal401.message) && fal401.status === 401, fal401 && fal401.message);
 
       /* ---- fal 잔액 조회 ---- */
       var balCalls = [];
@@ -894,8 +962,9 @@ JS_KEYS_TESTS = r"""
   check("정상 봉투 통과", K.parseEnvelope(JSON.stringify(good)).salt.length === 16);
 
   /* ---------- 평문 페이로드 ---------- */
-  var pl = K.buildPayload({ gemini: "g-key", deepinfra: "", fal: "f-key" }, "1.00");
+  var pl = K.buildPayload({ gemini: "g-key", fal: "f-key" }, "1.00");
   check("페이로드는 키만·빈 키 제외", pl.v === 1 && pl.keys.gemini === "g-key" && pl.keys.fal === "f-key" && !("deepinfra" in pl.keys) && pl.falManualBalance === "1.00", JSON.stringify(pl));
+  check("키 이름은 Gemini·fal 두 개", K.KEY_NAMES.join(",") === "gemini,fal", K.KEY_NAMES.join(","));
   check("페이로드에 비밀번호 없음", JSON.stringify(pl).indexOf("password") < 0);
   var badPayload = false;
   try { K.normalizePayload({ v: 2, keys: { gemini: "x" } }); } catch (e) { badPayload = /버전/.test(e.message); }
@@ -924,14 +993,14 @@ JS_KEYS_TESTS = r"""
   for (var j = 0; j < 12; j++) iv[j] = 100 + j;
   var rndCalls = [];
   var rnd = function (n) { rndCalls.push(n); return new Uint8Array(n === 16 ? salt : iv); };
-  var payload = K.buildPayload({ gemini: "AIza-test-gemini-0000000000", deepinfra: "di_test_000000000000", fal: "fal_test_000000000000" }, "2.50");
+  var payload = K.buildPayload({ gemini: "AIza-test-gemini-0000000000", fal: "fal_test_000000000000" }, "2.50");
   var env = null, json = "";
 
   K.encryptKeys({ password: "c15-label-2026", payload: payload, subtle: sub, randomBytes: rnd }).then(function (e) {
     env = e;
     json = K.toJson(e);
     check("암호화 봉투 형식", e.v === 1 && e.alg === K.ALG && K.b64decode(e.salt).length === 16 && K.b64decode(e.iv).length === 12 && K.b64decode(e.ct).length > 16, json.slice(0, 36));
-    check("암호문에 키 평문 없음", json.indexOf("AIza-test") < 0 && json.indexOf("di_test") < 0 && json.indexOf("fal_test") < 0);
+    check("암호문에 키 평문 없음", json.indexOf("AIza-test") < 0 && json.indexOf("fal_test") < 0);
     var keys = Object.keys(JSON.parse(json)).join(",");
     check("keys.enc.json 한 줄 5필드", json.indexOf("\n") < 0 && keys === "v,alg,salt,iv,ct", keys);
     return K.decryptKeys({ password: "c15-label-2026", text: json, subtle: sub });
@@ -1136,14 +1205,16 @@ def file_checks(results):
     gemini_js = (ROOT / "gemini.js").read_text(encoding="utf-8")
     words_js = (ROOT / "words.js").read_text(encoding="utf-8")
     math_js = (ROOT / "math.js").read_text(encoding="utf-8")
+    graph_js = (ROOT / "graph.js").read_text(encoding="utf-8")
+    erase_js = (ROOT / "erase.js").read_text(encoding="utf-8")
 
     results.append(("index APP_VERSION", f'APP_VERSION = "{VERSION}"' in html, VERSION))
     results.append(("footer 버전 표기", f'v{VERSION}' in html, VERSION))
     results.append(("sw 캐시 이름", f'CACHE = "{CACHE}"' in sw, CACHE))
     results.append(("sw CODE_VERSION", f'CODE_VERSION = "{VERSION}"' in sw, VERSION))
-    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "protocol.js"):
+    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js"):
         results.append((f"script 로드 {mod}", f'./{mod}?v={VERSION}' in html, ""))
-    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js")), ""))
+    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js")), ""))
 
     tabs = re.findall(r'<button class="tab[^"]*" data-tab="([a-z]+)"', html)
     results.append(("탭 4개 순서", tabs == ["ai", "image", "text", "history"], " → ".join(tabs)))
@@ -1166,18 +1237,49 @@ def file_checks(results):
     results.append(("지우개 획 표시", 'id="ai-erase-info"' in html, ""))
     results.append(("지우개 손가락 입력(touch-action)", "touch-action: none" in html, ""))
 
+    # AI 그래프·도형 자동 그리기
+    results.append(("그래프 모듈(graph.js)", "C15Graph" in graph_js and "function plan(" in graph_js and
+                    "function normalize(" in graph_js and "eval(" not in graph_js.replace("evaluate(", ""), ""))
+    results.append(("script 로드 graph.js", './graph.js?v=' in html and './graph.js?v=' in sw, ""))
+    results.append(("Gemini 프롬프트에 diagram 규칙", "DIAGRAM_RULES" in gemini_js and "diagram" in gemini_js and
+                    "sourceBox" in gemini_js, ""))
+    results.append(("parseResult 가 diagram 돌려줌", 'diagram: diagram || null' in gemini_js and
+                    "obj.diagram" in gemini_js, ""))
+    results.append(("라벨에 그림 합치기(본문→그림→힌트)", "opts.figure" in html and "ctx.drawImage(figure," in html and
+                    html.index("ctx.drawImage(figure,") < html.index('if (!hintLines.length)') if "if (!hintLines.length)" in html else True, ""))
+    results.append(("미리보기 아래 원본 사진 토글", 'id="figure-toggle-row"' in html and
+                    'id="btn-figure-toggle"' in html and "원본 사진 그림으로 바꾸기" in html and
+                    "AI 도형으로 되돌리기" in html, ""))
+    results.append(("AI 그림 ↔ 사진 전환 함수", "function aiFigureCanvas(" in html and 'aiFigureMode === "photo"' in html and
+                    "aiEditor.figureCanvas(" in html, ""))
+    results.append(("그림 상자(sourceBox) 반영", "sourceBox" in graph_js and "aiDiagram.sourceBox" in html, ""))
+    results.append(("그래프 선 굵기 규격", "axis: 2" in graph_js and "curve: 2.5" in graph_js and
+                    "guide: 1.5" in graph_js and "label: 13" in graph_js, ""))
+    results.append(("기존 텍스트·영단어·회독·절취선 유지",
+                    'id="ai-problem"' in html and 'data-aimode="words"' in html and 'id="ai-rounds"' in html and
+                    'id="ai-cutline"' in html, ""))
+
+    # 지우개 흰색 동기화
+    results.append(("지우개 실시간 흑백 동기", "function paintLabelWhite(" in html and "ERASE.mapRadius(" in html and
+                    "paintLabelWhite(p, r, prev)" in html and "preview.getContext(\"2d\")" in html, ""))
+    results.append(("지우개 좌표 변환(erase.js)", "function mapPoint(" in erase_js and "function mapRadius(" in erase_js, ""))
+
+    # MXW01 자동 연결
+    results.append(("Web Bluetooth getDevices 자동 연결", "navigator.bluetooth.getDevices" in html and
+                    "findKnownMxw01" in html and "pickSingleMxw01" in html, ""))
+    results.append(("자동 연결 실패 시 선택 창 폴백", "자동 연결 실패 → 기기 선택 창으로" in html and
+                    "navigator.bluetooth.requestDevice" in html, ""))
+    results.append(("기기 직접 고르기 버튼", 'id="btn-pick-device"' in html and "connectBLE({ pick: true })" in html, ""))
+
     # 유료 AI 이미지 복원
     results.append(("AI 복원 3번째 모드", 'data-aimode="restore"' in html and 'id="ai-restore-panel"' in html, ""))
-    for opt in (
-        "FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)",
-        "Qwen Image Edit (DeepInfra · 후불 약 54원/장)",
-        "FLUX.2 Pro (DeepInfra · 후불 약 66원/장)",
-        "GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)",
-    ):
-        results.append((f"복원 모델 옵션 {opt.split(' (')[0]}", opt in html, opt))
+    results.append(("복원 모델 옵션 1개(GPT Image 2.5)", "GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)" in html and
+                    html.count('<option value="gpt25m"') == 1 and
+                    not re.search(r'value="(klein9b|qwen|flux2pro)"', html), ""))
+    results.append(("DeepInfra 키 입력칸 제거", 'id="di-key-input"' not in html and "DeepInfra" not in html and "deepinfra" not in html, ""))
     results.append(("모델 특성 카드", 'id="ai-restore-model-info"' in html and "model-card" in html, ""))
     results.append(("유료 키 필요 안내", "유료 API 키 설정 필요" in html, ""))
-    results.append(("DeepInfra·fal 키는 localStorage", "c15_deepinfra_key" in html and "c15_fal_key" in html, ""))
+    results.append(("fal 키만 localStorage", "c15_fal_key" in html and "c15_deepinfra_key" not in html, ""))
     results.append(("fal 잔액 표시·충전 링크", 'id="ai-fal-balance-text"' in html and "fal.ai/dashboard/billing" in html, ""))
     results.append(("fal 잔액은 fal 모델에서만", 'id="ai-fal-balance-block"' in html and 'falBlock.hidden = m.provider !== "fal"' in html, ""))
     results.append(("fal 잔액 수동 입력", 'id="ai-fal-baseline"' in html and "c15_fal_baseline_usd" in html, ""))
@@ -1188,7 +1290,8 @@ def file_checks(results):
                     not re.search(r"\bsk-[A-Za-z0-9]{16,}", html) and
                     not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", restore_js) and
                     not re.search(r"\bsk-[A-Za-z0-9]{16,}", restore_js), ""))
-    results.append(("복원 모델 단가·특성 데이터", all(k in restore_js for k in ("FLUX-2-klein-9b", "Qwen-Image-3.0-Pro", "FLUX-2-pro", "gpt-image-2.5/flare/edit")), ""))
+    results.append(("복원 모델 단가·특성 데이터", "gpt-image-2.5/flare/edit" in restore_js and
+                    "api.deepinfra.com" not in restore_js and 'provider: "deepinfra"' not in restore_js, ""))
 
     # 이진화 임계값 슬라이더
     results.append(("이진화 함수(scan.js)", "function binarizeThreshold" in scan_js and "binarizeThreshold" in scan_js.split("root.C15Scan")[-1], ""))
@@ -1238,7 +1341,7 @@ def file_checks(results):
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "keys.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js", "keys.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     raw = ctx.eval(JS_TESTS)

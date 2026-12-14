@@ -10,18 +10,53 @@
   const DEFAULT_MODEL = "gemini-3.5-flash-lite";
   const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-flash-latest"];
 
-  const PROBLEM_PROMPT = [
+  /* 문제 본문 규칙 (힌트 규칙은 includeHint 에 따라 붙였다 뺀다) */
+  const PROBLEM_RULES = [
     "너는 한국 수학 문제집 사진을 라벨로 다시 뽑는 도우미야.",
     "사진에서 손글씨 풀이·동그라미·체크·밑줄·낙서·형광펜 표시는 모두 무시하고, 인쇄된 문제 본문과 수식만 정확히 옮겨 적어.",
     "규칙:",
     "- 문제 번호와 배점이 있으면 그대로 포함해.",
     "- 수식은 한 줄 텍스트로 읽히게 써. 위첨자는 ^ (예: x^2, 2^10), 루트는 √, 분수는 (a)/(b), 부등호는 ≤ ≥ 로.",
     "- 원문에 없는 내용은 만들지 말고, 읽을 수 없는 글자는 □ 로 표시해.",
-    "- 문제는 실제 구조대로 2~5줄로 줄바꿈해.",
-    "- 힌트는 20자 이내 핵심 한 줄. 첫 식이나 키워드 하나만 짚고 정답은 쓰지 마. (라벨 세로 길이를 줄이는 용도)",
-    "- 출력은 아래 형식의 JSON 객체 하나만. 설명·코드블록 없이 JSON 만.",
-    '{"problem": "정리한 문제", "hint": "20자 이내 한 줄 힌트"}'
-  ].join("\n");
+    "- 문제는 실제 구조대로 2~5줄로 줄바꿈해."
+  ];
+  const HINT_RULE = [
+    "- 힌트는 20자 이내 핵심 한 줄. 첫 식이나 키워드 하나만 짚고 정답은 쓰지 마. (라벨 세로 길이를 줄이는 용도)"
+  ];
+
+  /* 그래프·도형 설계도 규칙 — AI 가 SVG 픽셀을 그리지 않고 수학 좌표만 정하게 한다 */
+  const DIAGRAM_RULES = [
+    "그림(그래프·도형) 규칙:",
+    "- 문제에 좌표평면 그래프나 도형이 있으면 diagram 객체를 만들어. 그림이 없으면 \"diagram\": null.",
+    "- diagram.type 은 \"graph\" 또는 \"geometry\".",
+    "- graph: xRange·yRange 는 문제에 보이는 범위 [최소, 최대] 정수. functions 는 [{\"expr\":\"x^2-4\",\"label\":\"y=x^2-4\"}] 처럼 x 하나만 쓰는 식.",
+    "  expr 에 쓸 수 있는 것: 숫자, x, + - * / ^, 괄호, sin·cos·tan·asin·acos·atan·sqrt·abs·ln·log·exp, pi·e. 함수 이름은 괄호와 함께(sqrt(x)).",
+    "- graph 의 점근선은 asymptotes: [{\"type\":\"vertical\"|\"horizontal\",\"value\":2}], 점은 points: [{\"x\":1,\"y\":-3,\"label\":\"A\"}], 글씨는 labels: [{\"x\":0,\"y\":2,\"text\":\"y=2x\"}].",
+    "- geometry: points·segments([{\"x1\":0,\"y1\":0,\"x2\":4,\"y2\":0}])·lines·circles([{\"cx\":0,\"cy\":0,\"r\":3,\"label\":\"O\"}])·polygons([{\"points\":[[0,0],[4,0],[0,3]]}])·labels 를 써.",
+    "- 좌표는 문제 그림의 눈금을 그대로 따라. 범위·비율은 그림에 보이는 대로.",
+    "- sourceBox: 사진에서 그 그림 부분만 [x, y, w, h] 0~1 비율(왼쪽 위 기준)로 알려 줘. 예: {\"x\":0.1,\"y\":0.4,\"w\":0.8,\"h\":0.35}.",
+    "- 그림은 384px 폭 흑백 라벨에 인쇄돼. 선은 4개 이하, 글자는 짧게, 문제에 없는 요소는 만들지 마."
+  ];
+
+  function outputRule(includeHint) {
+    return [
+      "- 출력은 아래 형식의 JSON 객체 하나만. 설명·코드블록 없이 JSON 만.",
+      includeHint
+        ? '{"problem": "정리한 문제", "hint": "20자 이내 한 줄 힌트", "diagram": null}'
+        : '{"problem": "정리한 문제", "hint": "", "diagram": null}'
+    ];
+  }
+
+  function problemPrompt(includeHint) {
+    const lines = PROBLEM_RULES.slice();
+    if (includeHint !== false) for (const l of HINT_RULE) lines.push(l);
+    for (const l of DIAGRAM_RULES) lines.push(l);
+    for (const l of outputRule(includeHint !== false)) lines.push(l);
+    return lines.join("\n");
+  }
+
+  /* 바깥에서 보던 이름은 그대로 둔다(테스트·다른 코드가 쓴다) */
+  const PROBLEM_PROMPT = problemPrompt(true);
 
   const WORDS_PROMPT = [
     "이 사진은 영어 단어장(단어와 뜻이 적힌 시험지·노트)이야.",
@@ -44,11 +79,7 @@
         '{"hint": "20자 이내 한 줄 힌트"}'
       ].join("\n");
     }
-    if (o.includeHint === false) {
-      return PROBLEM_PROMPT.replace('- 힌트는 20자 이내 핵심 한 줄. 첫 식이나 키워드 하나만 짚고 정답은 쓰지 마. (라벨 세로 길이를 줄이는 용도)\n', "")
-        .replace('{"problem": "정리한 문제", "hint": "20자 이내 한 줄 힌트"}', '{"problem": "정리한 문제", "hint": ""}');
-    }
-    return PROBLEM_PROMPT;
+    return problemPrompt(o.includeHint !== false);
   }
 
   function makeBody(opts) {
@@ -117,8 +148,9 @@
   }
 
   /**
-   * 모델 답 → { problem, hint, parsed }
+   * 모델 답 → { problem, hint, diagram, parsed }
    * JSON 이 아니면 글 전체를 문제로 쓰고 parsed=false 로 알린다.
+   * diagram 은 검증 전 원본(객체 또는 null)이며, 그리기 전에 C15Graph.normalize 로 거른다.
    */
   function parseResult(text) {
     const raw = String(text || "").trim();
@@ -129,12 +161,15 @@
         const obj = JSON.parse(jsonSrc);
         const problem = String(obj.problem || obj.문제 || obj.question || "").trim();
         const hint = String(obj.hint || obj.힌트 || "").trim();
-        if (problem || hint) return { problem, hint, parsed: true };
+        const diagram = obj.diagram !== undefined ? obj.diagram
+          : (obj.그림 !== undefined ? obj.그림
+            : (obj.figure !== undefined ? obj.figure : null));
+        if (problem || hint || diagram) return { problem, hint, diagram: diagram || null, parsed: true };
       } catch { /* 아래 폴백 */ }
     }
     // 코드펜스만 벗겨 낸 평문
     const plain = raw.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
-    return { problem: plain, hint: "", parsed: false };
+    return { problem: plain, hint: "", diagram: null, parsed: false };
   }
 
   /**

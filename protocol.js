@@ -285,6 +285,26 @@
     return { init, rasterChunks, finish, variant, density, totalRows: lines.length };
   }
 
+  /* ---------- 기기 이름 (MXW01 자동 연결) ---------- */
+  /** 이름이 MXW01 계열인지. 'MXW01', 'MXW01-1234', 'mxw 01' 모두 같은 기기로 본다. */
+  function isMxw01Name(name) {
+    return /mxw0?1/.test(String(name == null ? "" : name).toLowerCase().replace(/[\s_\-.]/g, ""));
+  }
+
+  /**
+   * 허용·페어링된 기기 목록에서 MXW01 이 딱 1대면 그 기기를 돌려준다.
+   * 0대(고를 게 없음)나 2대 이상(어느 것인지 알 수 없음)이면 null → 시스템 선택 창으로.
+   */
+  function pickSingleMxw01(devices) {
+    const list = Array.isArray(devices) ? devices : [];
+    const hits = [];
+    for (const d of list) {
+      if (!d) continue;
+      if (isMxw01Name(d.name)) hits.push(d);
+    }
+    return hits.length === 1 ? hits[0] : null;
+  }
+
   /* ---------- 프린터 → 호스트 알림 파싱 ---------- */
   /**
    * 쌓인 바이트에서 완전한 프레임만 뽑아낸다.
@@ -372,6 +392,7 @@
     CAT_CMD, MX_CMD,
     ROW_BYTES,
     buildCatJob, buildMxw01Job, buildLuckJob,
+    isMxw01Name, pickSingleMxw01,
     lsbLinesToMsbRaster, mxw01Raster, reverseByte, chunkify,
     parseFrames, describeCatStatus, describeFrame, hex
   };

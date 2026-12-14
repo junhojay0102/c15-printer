@@ -274,6 +274,8 @@
   }
   .scan-preview[hidden] { display: none; }
   .preview-cap { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+  .figure-row { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+  .figure-row .btn { width: 100%; }
 
   /* 흰색 지우개 브러시 */
   .sub-head {
@@ -632,14 +634,8 @@
 
         <div id="ai-restore-panel" hidden>
           <details id="ai-paid-keys" class="key-panel">
-            <summary>유료 AI 키 설정 (DeepInfra · fal.ai)</summary>
+            <summary>유료 AI 키 설정 (fal.ai)</summary>
             <div class="key-body">
-              <div id="di-key-status" class="key-status">DeepInfra: 아직 키 없음</div>
-              <div class="input-row">
-                <input id="di-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="DeepInfra API 키">
-                <button id="di-key-save" class="btn" type="button">저장</button>
-                <button id="di-key-delete" class="btn" type="button" hidden>삭제</button>
-              </div>
               <div id="fal-key-status" class="key-status">fal.ai: 아직 키 없음</div>
               <div class="input-row">
                 <input id="fal-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="fal.ai API 키">
@@ -647,7 +643,6 @@
                 <button id="fal-key-delete" class="btn" type="button" hidden>삭제</button>
               </div>
               <div class="key-status">
-                DeepInfra: <a href="https://deepinfra.com/dash/api_keys" target="_blank" rel="noopener">deepinfra.com/dash/api_keys</a> (선불 0원 · 후불 종량제)<br>
                 fal.ai: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.ai/dashboard/keys</a> (최소 $1 충전) · 잔액 <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a><br>
                 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일·서버에는 들어가지 않아.
               </div>
@@ -657,9 +652,6 @@
           <div class="field">
             <label for="ai-restore-model">복원 모델 (유료 · 1장당 예상)</label>
             <select id="ai-restore-model">
-              <option value="klein9b">FLUX.2 Klein 9B (DeepInfra · 후불 약 22원/장)</option>
-              <option value="qwen">Qwen Image Edit (DeepInfra · 후불 약 54원/장)</option>
-              <option value="flux2pro">FLUX.2 Pro (DeepInfra · 후불 약 66원/장)</option>
               <option value="gpt25m">GPT Image 2.5 Medium (fal.ai · 선불 약 32원/장)</option>
             </select>
             <div class="restore-note" id="ai-restore-cost"></div>
@@ -904,6 +896,10 @@ compose : 구성하다"></textarea>
           <canvas id="preview" width="384" height="457"></canvas>
         </div>
       </div>
+      <div id="figure-toggle-row" class="figure-row" hidden>
+        <button id="btn-figure-toggle" class="btn btn-mini" type="button">🖼️ 원본 사진 그림으로 바꾸기</button>
+        <div id="figure-toggle-info" class="preview-cap"></div>
+      </div>
       <div id="prog-wrap" class="prog-wrap">
         <div class="prog-bar"><div id="prog-fill" class="prog-fill"></div></div>
         <div class="prog-txt"><span id="prog-msg">전송 준비 중...</span><span id="prog-pct">0%</span></div>
@@ -924,6 +920,7 @@ compose : 구성하다"></textarea>
           <option value="luck">LuckPrinter (FF00)</option>
         </select>
         <button id="btn-check" class="btn" type="button">상태 확인</button>
+        <button id="btn-pick-device" class="btn" type="button" title="MXW01 이 여러 대일 때 직접 고르기">기기 선택</button>
       </div>
       <div class="mini-meta">
         <span id="diag-proto-badge" class="mono-pill">자동</span>
@@ -934,7 +931,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.3</span>
+      <span class="ver-text" id="app-version">v1.1.4</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -944,19 +941,20 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.3"></script>
-<script src="./qr.js?v=1.1.3"></script>
-<script src="./scan.js?v=1.1.3"></script>
-<script src="./erase.js?v=1.1.3"></script>
-<script src="./restore.js?v=1.1.3"></script>
-<script src="./gemini.js?v=1.1.3"></script>
-<script src="./words.js?v=1.1.3"></script>
-<script src="./history.js?v=1.1.3"></script>
-<script src="./math.js?v=1.1.3"></script>
-<script src="./keys.js?v=1.1.3"></script>
+<script src="./protocol.js?v=1.1.4"></script>
+<script src="./qr.js?v=1.1.4"></script>
+<script src="./scan.js?v=1.1.4"></script>
+<script src="./erase.js?v=1.1.4"></script>
+<script src="./restore.js?v=1.1.4"></script>
+<script src="./gemini.js?v=1.1.4"></script>
+<script src="./words.js?v=1.1.4"></script>
+<script src="./history.js?v=1.1.4"></script>
+<script src="./math.js?v=1.1.4"></script>
+<script src="./graph.js?v=1.1.4"></script>
+<script src="./keys.js?v=1.1.4"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.3";
+  const APP_VERSION = "1.1.4";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1004,6 +1002,7 @@ compose : 구성하다"></textarea>
   const RESTORE = window.C15Restore;
   const GEM = window.C15Gemini;
   const HIST = window.C15History;
+  const GRAPH = window.C15Graph;
 
   /* ==================== 공통 캔버스 도우미 ==================== */
   function toImageData(img) {
@@ -1325,6 +1324,7 @@ compose : 구성하다"></textarea>
         ed.processedCanvas = canvasFromImage(processed);
         const label = SCAN.toWidth(processed, WIDTH);
         ed.labelCanvas = canvasFromImage(label);
+        ed.labelSize = { width: label.width, height: label.height };
 
         preview.hidden = false;
         preview.width = label.width;
@@ -1428,21 +1428,52 @@ compose : 구성하다"></textarea>
       const sy = eraseView.height / Math.max(1, rect.height);
       return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
     }
+    /**
+     * 지우개를 문지르는 동안 원본(지우개 화면)과 흑백(라벨) 미리보기에
+     * 같은 자리를 동시에 흰색으로 칠한다. 손을 떼면 renderNow 가 사진에서
+     * 다시 계산해 두 화면을 같은 상태로 맞춘다.
+     */
+    function paintLabelWhite(p, r, prev) {
+      if (!ed.labelSize || !ed.croppedRaw) return;
+      if (preview.hidden) return;
+      const scaleW = ed.labelSize.width / ed.croppedRaw.width;
+      const scaleH = ed.labelSize.height / ed.croppedRaw.height;
+      const lr = ERASE.mapRadius(r, { x: 0, y: 0, w: ed.croppedRaw.width, h: ed.croppedRaw.height }, ed.labelSize);
+      const g = preview.getContext("2d");
+      g.save();
+      g.fillStyle = "#ffffff";
+      g.strokeStyle = "#ffffff";
+      g.lineCap = "round";
+      if (prev) {
+        g.lineWidth = lr * 2;
+        g.beginPath();
+        g.moveTo(prev.x * scaleW, prev.y * scaleH);
+        g.lineTo(p.x * scaleW, p.y * scaleH);
+        g.stroke();
+      }
+      g.beginPath();
+      g.arc(p.x * scaleW, p.y * scaleH, Math.max(0.6, lr), 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+
     function paintLive(p, r) {
       const g = eraseView.getContext("2d");
+      const prev = lastLocal;
       g.fillStyle = "#fff";
-      if (lastLocal) {
+      if (prev) {
         g.strokeStyle = "#fff";
         g.lineWidth = r * 2;
         g.lineCap = "round";
         g.beginPath();
-        g.moveTo(lastLocal.x, lastLocal.y);
+        g.moveTo(prev.x, prev.y);
         g.lineTo(p.x, p.y);
         g.stroke();
       }
       g.beginPath();
       g.arc(p.x, p.y, r, 0, Math.PI * 2);
       g.fill();
+      paintLabelWhite(p, r, prev);
       lastLocal = { x: p.x, y: p.y };
     }
 
@@ -1468,8 +1499,7 @@ compose : 구성하다"></textarea>
         const p = localPoint(ev);
         const box = ed.cropBox || { x: 0, y: 0 };
         ERASE.addPoint(liveStroke, box.x + p.x, box.y + p.y);
-        paintLive(p, liveStroke.r);
-        schedule();  // 손을 멈추면 그때 전체 보정·라벨 다시 그리기
+        paintLive(p, liveStroke.r);   // 원본·흑백 미리보기에 동시에 흰색
       });
       const endStroke = () => {
         if (!drawing) return;
@@ -1503,6 +1533,32 @@ compose : 구성하다"></textarea>
       g.drawImage(src, 0, 0, w, h);
       const url = t.toDataURL("image/jpeg", 0.9);
       return { base64: url.slice(url.indexOf(",") + 1), mime: "image/jpeg", width: w, height: h };
+    };
+    /**
+     * 라벨에 넣을 '원본 사진 그림' 캔버스.
+     *  box(0~1)가 있으면 그 부분만, 없으면 보정한 사진 전체를 360px 폭(최대 220px 높이)으로.
+     *  지우개로 지운 흰색도 그대로 들어간다(processed 는 지우개가 반영된 사진).
+     */
+    ed.figureCanvas = (box, maxW, maxH) => {
+      if (!ed.processedCanvas) return null;
+      const wLimit = maxW || (WIDTH - 24);
+      const hLimit = maxH || 220;
+      const srcCanvas = ed.processedCanvas;
+      const src = {
+        width: srcCanvas.width,
+        height: srcCanvas.height,
+        data: srcCanvas.getContext("2d").getImageData(0, 0, srcCanvas.width, srcCanvas.height).data
+      };
+      const rect = box ? GRAPH.cropBoxPx(box, src.width, src.height) : { x: 0, y: 0, w: src.width, h: src.height };
+      const piece = SCAN.cropRect(src, rect);
+      let tw = Math.min(wLimit, piece.width);
+      let th = Math.round(piece.height * tw / piece.width);
+      if (th > hLimit) {
+        th = hLimit;
+        tw = Math.round(piece.width * th / piece.height);
+      }
+      const scaled = SCAN.resize(piece, Math.max(8, tw), Math.max(8, th));
+      return canvasFromImage(scaled);
     };
     ed.geminiPayload = () => {
       if (!ed.processedCanvas) return null;
@@ -1575,7 +1631,10 @@ compose : 구성하다"></textarea>
     drawScissors(mid, y + 1);
   }
 
-  /** 제목 + 본문 + 힌트 (AI 재조판·직접 쓰기 공용) */
+  /**
+   * 제목 + 본문 + 그림 + 힌트 (AI 재조판·직접 쓰기 공용)
+   *  figure: 그래프·도형 캔버스(없으면 null). 본문 아래·힌트 위에 가운데로 넣는다.
+   */
   function composeTextLabel(opts) {
     const title = String(opts.title || "").trim();
     const body = String(opts.body || "").trim();
@@ -1599,6 +1658,9 @@ compose : 구성하다"></textarea>
     const titleLines = title ? richLines(title, maxW, titleFsize, 800) : [];
     const titleLineH = Math.round(fsize * 1.25);
     const roundH = rounds ? 19 : 0;
+    const figure = opts.figure && opts.figure.width ? opts.figure : null;
+    const figW = figure ? Math.min(WIDTH - pad * 2, figure.width) : 0;
+    const figH = figure ? Math.round(figure.height * figW / figure.width) : 0;
 
     let h = pad * 2 + roundH;
     for (const ln of bodyLines) h += richHeight(ln, fsize, lineH);
@@ -1606,6 +1668,7 @@ compose : 구성하다"></textarea>
       for (const ln of titleLines) h += richHeight(ln, titleFsize, titleLineH);
       h += 14;
     }
+    if (figure) h += 6 + figH + 6;
     if (hintLines.length) {
       h += 18 + 14;
       for (const ln of hintLines) h += richHeight(ln, hintFsize, hintLineH);
@@ -1637,6 +1700,11 @@ compose : 구성하다"></textarea>
     for (const ln of bodyLines) {
       drawRichLine(ln, pad, y, fsize, bodyFont);
       y += richHeight(ln, fsize, lineH);
+    }
+    if (figure) {
+      y += 6;
+      ctx.drawImage(figure, Math.round((WIDTH - figW) / 2), y, figW, figH);
+      y += figH + 6;
     }
     if (hintLines.length) {
       y += 8;
@@ -1707,6 +1775,60 @@ compose : 구성하다"></textarea>
     thresholdCanvas(150);
     canvasPrintable = true;
     updateDim();
+  }
+
+  /* ---------- AI 그래프·도형 (설계도 JSON → 라벨 그림) ---------- */
+  let aiDiagram = null;        // C15Graph.normalize 결과(그릴 게 없으면 null)
+  let aiFigureMode = "ai";     // "ai" = AI 도형, "photo" = 원본 사진 그림
+
+  function diagramPlan() {
+    if (!aiDiagram || !GRAPH) return null;
+    return GRAPH.plan(aiDiagram, { width: WIDTH - 24, inset: 8 });
+  }
+
+  function diagramCanvas() {
+    const plan = diagramPlan();
+    if (!plan) return null;
+    const c = document.createElement("canvas");
+    c.width = plan.width;
+    c.height = plan.height;
+    GRAPH.draw(c.getContext("2d"), plan);
+    return c;
+  }
+
+  /** 라벨에 넣을 그림 — AI 도형 또는 원본 사진의 그림 부분 */
+  function aiFigureCanvas() {
+    if (!aiDiagram || !GRAPH) return null;
+    if (aiFigureMode === "photo") {
+      const fig = aiEditor.figureCanvas(aiDiagram.sourceBox, WIDTH - 24, 240);
+      if (fig) return fig;
+    }
+    return diagramCanvas();
+  }
+
+  function setAiDiagram(raw) {
+    aiDiagram = GRAPH ? GRAPH.normalize(raw) : null;
+    aiFigureMode = "ai";
+    updateFigureToggle();
+    if (activeTab === "ai") renderAiLabel();
+  }
+
+  /** 미리보기 아래 '원본 사진 그림으로 바꾸기' 버튼 상태 */
+  function updateFigureToggle() {
+    const row = $("#figure-toggle-row");
+    if (!row) return;
+    const show = Boolean(aiDiagram) && activeTab === "ai" && aiMode === "reformat";
+    row.hidden = !show;
+    if (!show) return;
+    const btn = $("#btn-figure-toggle");
+    const info = $("#figure-toggle-info");
+    if (aiFigureMode === "photo") {
+      btn.textContent = "📐 AI 도형으로 되돌리기";
+      info.textContent = "지금은 원본 사진 그림 · " + GRAPH.summary(aiDiagram);
+    } else {
+      btn.textContent = "🖼️ 원본 사진 그림으로 바꾸기";
+      info.textContent = "AI가 그린 그림 · " + GRAPH.summary(aiDiagram);
+    }
   }
 
   let aiMode = "reformat";
@@ -1806,8 +1928,9 @@ compose : 구성하다"></textarea>
       else drawEmptyForTab("ai");
       return;
     }
-    if (!problem && !hint) { drawEmptyForTab("ai"); return; }
-    composeTextLabel({ title, body: problem, hint, fsize: 17, ...extra });
+    const figure = aiFigureCanvas();
+    if (!problem && !hint && !figure) { drawEmptyForTab("ai"); return; }
+    composeTextLabel({ title, body: problem, hint, fsize: 17, figure, ...extra });
   }
 
   function renderImageLabel() {
@@ -2067,9 +2190,20 @@ compose : 구성하다"></textarea>
     $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + tab));
     (RENDER[tab] || renderAiLabel)();
+    updateFigureToggle();
   }
 
   $$(".tab").forEach((btn) => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+
+  const btnFigure = $("#btn-figure-toggle");
+  if (btnFigure) {
+    btnFigure.addEventListener("click", () => {
+      if (!aiDiagram) return;
+      aiFigureMode = aiFigureMode === "photo" ? "ai" : "photo";
+      updateFigureToggle();
+      renderAiLabel();
+    });
+  }
 
   /* ---------- AI 탭 입력 ---------- */
   $("#ai-mode-seg").addEventListener("click", (e) => {
@@ -2182,10 +2316,12 @@ compose : 구성하다"></textarea>
       } else {
         if (r.problem) $("#ai-problem").value = r.problem;
         if ($("#ai-hint-on").checked) $("#ai-hint").value = r.hint || "";
+        setAiDiagram(r.diagram);
       }
       renderAiLabel();
       const note = r.parsed ? "" : " · JSON이 아니라 글 그대로 넣었어. 다듬어서 써.";
-      setGenStatus(`정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${note}`, r.parsed ? "ok" : "");
+      const figNote = r.diagram && aiDiagram ? " · 그래프·도형도 그렸어" : "";
+      setGenStatus(`정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${note}${figNote}`, r.parsed ? "ok" : "");
     } catch (e) {
       setGenStatus(e && e.message ? e.message : String(e), "err");
     } finally {
@@ -2194,8 +2330,7 @@ compose : 구성하다"></textarea>
     }
   });
 
-  /* ==================== 유료 AI 이미지 복원 (DeepInfra · fal.ai) ==================== */
-  const DIKEY = "c15_deepinfra_key";
+  /* ==================== 유료 AI 이미지 복원 (fal.ai · GPT Image 2.5) ==================== */
   const FALKEY = "c15_fal_key";
   const RMODEL = "c15_restore_model";
   const FAL_BASE_USD = "c15_fal_baseline_usd";
@@ -2204,26 +2339,17 @@ compose : 구성하다"></textarea>
 
   /* 실제 모델 단가(2026-12-13 확인). 화면 원화는 예상치라 참고용으로 같이 적어 둔다. */
   const UNIT_NOTE = {
-    klein9b: "DeepInfra FLUX-2-klein-9b $0.015×(w/1024)×(h/1024)",
-    qwen: "DeepInfra Qwen-Image-3.0-Pro 출력 $0.0344(1.5K 이하) + 입력 $0.00275 = $0.03715/장",
-    flux2pro: "DeepInfra FLUX.2 Pro 입력 $0.015/MP + 출력 $0.030(첫 1MP) = $0.045/장",
     gpt25m: "fal GPT Image 2.5 medium $0.0132 + 참조 $0.008"
   };
 
-  const diKey = () => String(loadPref(DIKEY, "") || "").trim();
   const falKey = () => String(loadPref(FALKEY, "") || "").trim();
 
   function refreshPaidKeyStatus() {
-    const di = diKey(), fal = falKey();
-    $("#di-key-status").textContent = di
-      ? `DeepInfra: 저장됨 · 끝 4자리 ${di.slice(-4)} · 이 기기에만`
-      : "DeepInfra: 아직 키 없음 (선불 0원 · 후불 종량제)";
+    const fal = falKey();
     $("#fal-key-status").textContent = fal
       ? `fal.ai: 저장됨 · 끝 4자리 ${fal.slice(-4)} · 이 기기에만`
       : "fal.ai: 아직 키 없음 (최소 $1 충전)";
-    $("#di-key-save").textContent = di ? "키 바꾸기" : "저장";
     $("#fal-key-save").textContent = fal ? "키 바꾸기" : "저장";
-    $("#di-key-delete").hidden = !di;
     $("#fal-key-delete").hidden = !fal;
   }
 
@@ -2250,7 +2376,6 @@ compose : 구성하다"></textarea>
       if (prefix === "fal") refreshFalBalance();
     });
   }
-  bindPaidKey("di", DIKEY);
   bindPaidKey("fal", FALKEY);
 
   function setRestoreStatus(text, kind) {
@@ -2259,7 +2384,7 @@ compose : 구성하다"></textarea>
     el.className = "gen-status show" + (kind ? " " + kind : "");
   }
 
-  const savedRestoreModel = loadPref(RMODEL, "klein9b");
+  const savedRestoreModel = loadPref(RMODEL, "gpt25m");
   if (RESTORE.MODELS.some((m) => m.id === savedRestoreModel)) $("#ai-restore-model").value = savedRestoreModel;
   $("#ai-restore-model").addEventListener("change", (e) => {
     savePref(RMODEL, e.target.value);
@@ -2268,9 +2393,8 @@ compose : 구성하다"></textarea>
     if (m.provider === "fal") {
       if (falKey()) refreshFalBalance({ silent: true });
     }
-    const k = m.provider === "fal" ? falKey() : diKey();
-    if (!k) {
-      setRestoreStatus(`유료 API 키 설정 필요 (${m.provider === "fal" ? "fal.ai $1 충전" : "DeepInfra 후불"}). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.`, "err");
+    if (!falKey()) {
+      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
     }
   });
 
@@ -2280,7 +2404,7 @@ compose : 구성하다"></textarea>
     const mu = u.byModel[m.id] || { n: 0, krw: 0 };
     $("#ai-restore-cost").innerHTML =
       `1장당 예상 <b>${m.krw}원</b>(세금 포함 · 환율 약 ${RESTORE.USD_KRW}원/$) · 이 기기 ${mu.n}회 · 누적 약 ${mu.krw}원` +
-      `<br>단가 확인(2026-12-13): ${UNIT_NOTE[m.id] || ""} · 실제 청구는 제공자 대시보드 기준`;
+      `<br>단가 확인(2026-12-13): ${UNIT_NOTE[m.id] || ""} · 실제 청구는 fal.ai 대시보드 기준`;
     updateModelInfoCard(m);
     updateUsageText();
     const falBlock = $("#ai-fal-balance-block");
@@ -2386,10 +2510,10 @@ compose : 구성하다"></textarea>
 
   $("#ai-fal-balance-refresh").addEventListener("click", () => refreshFalBalance());
 
-  /* ==================== API 키 암호화 백업·불러오기 (v1.1.3) ==================== */
+  /* ==================== API 키 암호화 백업·불러오기 (v1.1.3~) ==================== */
   const KEYS = window.C15Keys;
-  const KEY_STORE = { gemini: GKEY, deepinfra: DIKEY, fal: FALKEY };
-  const KEY_LABEL = { gemini: "Gemini", deepinfra: "DeepInfra", fal: "fal.ai" };
+  const KEY_STORE = { gemini: GKEY, fal: FALKEY };
+  const KEY_LABEL = { gemini: "Gemini", fal: "fal.ai" };
   let repoBackupText = "";
 
   function setKeysStatus(text, kind) {
@@ -2400,11 +2524,11 @@ compose : 구성하다"></textarea>
   }
 
   function currentKeys() {
-    return { gemini: geminiKey(), deepinfra: diKey(), fal: falKey() };
+    return { gemini: geminiKey(), fal: falKey() };
   }
 
   function storedKeys(keys) {
-    return ["gemini", "deepinfra", "fal"].filter((n) => keys && keys[n]);
+    return ["gemini", "fal"].filter((n) => keys && keys[n]);
   }
 
   /* 저장소 루트의 keys.enc.json 을 조용히 확인한다. 404 는 정상(파일 없음). */
@@ -2644,14 +2768,14 @@ compose : 구성하다"></textarea>
     $("#ai-hint-on").parentElement.hidden = words;
     const hintField = $("#ai-hint").closest(".field");
     if (hintField) hintField.hidden = words;
+    updateFigureToggle();
     if (words) { renderAiWordsLabel(); return; }
     if (!restore) return;
     refreshPaidKeyStatus();
     updateRestoreCostText();
     updateUsageText();
-    const m = RESTORE.modelById($("#ai-restore-model").value);
-    if (!(m.provider === "fal" ? falKey() : diKey())) {
-      setRestoreStatus(`유료 API 키 설정 필요 (${m.provider === "fal" ? "fal.ai $1 충전" : "DeepInfra 후불"}). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.`, "err");
+    if (!falKey()) {
+      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
     } else if (!falBalanceDone && falKey()) {
       refreshFalBalance({ silent: true });
     }
@@ -2662,10 +2786,10 @@ compose : 구성하다"></textarea>
   btnRestore.addEventListener("click", async () => {
     if (btnRestore.disabled) return;
     const m = RESTORE.modelById($("#ai-restore-model").value);
-    const key = m.provider === "fal" ? falKey() : diKey();
+    const key = falKey();
     if (!key) {
       $("#ai-paid-keys").open = true;
-      setRestoreStatus(`유료 API 키 설정 필요 (${m.provider === "fal" ? "fal.ai $1 충전" : "DeepInfra 후불"}). 위 '유료 AI 키 설정'을 열고 키를 저장해 줘.`, "err");
+      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 '유료 AI 키 설정'을 열고 키를 저장해 줘.", "err");
       return;
     }
     if (!aiEditor.hasPhoto()) {
@@ -2910,7 +3034,7 @@ compose : 구성하다"></textarea>
     protocol: "auto", detected: "cat", notifyCount: 0,
     rxBuf: new Uint8Array(0), paused: false, pauseWaiters: [],
     mxComplete: false, mxSending: false, mxScan: new Uint8Array(0),
-    lastStatus: null
+    lastStatus: null, autoPicked: false
   };
 
   let writeChar = null;
@@ -3403,32 +3527,85 @@ compose : 구성하다"></textarea>
     }
   }
 
-  async function connectBLE() {
+  /**
+   * 이미 허용·페어링된 기기(navigator.bluetooth.getDevices) 중 MXW01 이 딱 1대면
+   * 그 기기를 돌려준다. 시스템 선택 팝업은 JS 로 건너뛸 수 없지만, 이렇게 하면
+   * 팝업 없이 바로 gatt.connect() 를 시도할 수 있다(Chrome 계열에서만 지원).
+   */
+  async function findKnownMxw01() {
+    if (!navigator.bluetooth || typeof navigator.bluetooth.getDevices !== "function") return null;
+    let list;
+    try {
+      list = await navigator.bluetooth.getDevices();
+    } catch (e) {
+      logLine("허용된 기기 목록을 못 읽었어: " + errText(e));
+      return null;
+    }
+    const one = P ? P.pickSingleMxw01(list) : null;
+    if (one) {
+      logLine(`허용된 기기 중 MXW01 1대 발견 → 선택 창 없이 바로 연결 (${one.name || "이름 없음"})`);
+      return one;
+    }
+    const n = (list || []).length;
+    if (n) logLine(`허용된 기기 ${n}대 · MXW01 이 딱 1대가 아니어서 직접 고르기`);
+    return null;
+  }
+
+  /** 기기 선택 창을 직접 연다(자동 연결 실패·'기기 선택' 버튼에서) */
+  async function pickDevice() {
+    logLine("블루투스 기기 선택 창을 연다");
+    const dev = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: KNOWN_SERVICES
+    });
+    return dev;
+  }
+
+  function attachDevice(dev) {
+    if (!dev) return;
+    if (listenerDev !== dev) {
+      dev.addEventListener("gattserverdisconnected", onDisconnected);
+      listenerDev = dev;
+    }
+  }
+
+  async function connectBLE(opts) {
+    const o = opts || {};
     if (!P) return false;
     if (!navigator.bluetooth) {
       $("#ble-notice").classList.add("show");
       logLine("이 브라우저에는 Web Bluetooth 가 없어 (크롬에서 열어 줘)");
       return false;
     }
-    if (ble.server && ble.server.connected && ble.device) {
+    if (!o.pick && ble.server && ble.server.connected && ble.device) {
       logLine("이미 연결돼 있어");
       return true;
     }
     try {
       setStatus("주변 프린터 찾는 중...", "busy");
       if (!ble.device) {
-        logLine("블루투스 기기 선택 창을 연다");
-        ble.device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: KNOWN_SERVICES
-        });
+        const known = o.pick ? null : await findKnownMxw01();
+        if (known) {
+          ble.device = known;
+          ble.autoPicked = true;
+        } else {
+          ble.device = await pickDevice();
+          ble.autoPicked = false;
+        }
       }
-      if (listenerDev !== ble.device) {
-        ble.device.addEventListener("gattserverdisconnected", onDisconnected);
-        listenerDev = ble.device;
-      }
+      attachDevice(ble.device);
       if (!ble.server || !ble.server.connected) {
-        ble.server = await ble.device.gatt.connect();
+        try {
+          ble.server = await ble.device.gatt.connect();
+        } catch (err) {
+          // 자동으로 잡은 기기가 꺼져 있거나 멀면 선택 창으로 넘어간다
+          if (!ble.autoPicked) throw err;
+          logLine("자동 연결 실패 → 기기 선택 창으로: " + errText(err));
+          ble.device = await pickDevice();
+          ble.autoPicked = false;
+          attachDevice(ble.device);
+          ble.server = await ble.device.gatt.connect();
+        }
         logLine(`GATT 연결: ${ble.device.name || "(이름 없음)"} · id ${ble.device.id}`);
       }
       await discover();
@@ -3455,6 +3632,22 @@ compose : 구성하다"></textarea>
   }
 
   $("#btn-connect").addEventListener("click", () => connectBLE());
+
+  const btnPick = $("#btn-pick-device");
+  if (btnPick) {
+    btnPick.addEventListener("click", async () => {
+      if (!P) return;
+      if (printing) { setStatus("인쇄 중에는 기기를 바꿀 수 없어", ""); return; }
+      if (ble.server && ble.server.connected) {
+        if (!window.confirm("지금 연결을 끊고 다른 기기를 고를까?")) return;
+        try { ble.device.gatt.disconnect(); } catch { /* 이미 끊김 */ }
+      }
+      ble.device = null;
+      ble.server = null;
+      ble.autoPicked = false;
+      await connectBLE({ pick: true });
+    });
+  }
 
   $("#opt-protocol").addEventListener("change", (e) => {
     savePref("c15_protocol", e.target.value);
@@ -3607,6 +3800,34 @@ compose : 구성하다"></textarea>
     if (installRow) installRow.hidden = true;
   });
 
+  /* ==================== 샘플 미리보기 (?demo=graph) ====================
+   * 384px 라벨의 그림·수식·힌트·절취선을 한 번에 확인할 때 쓴다.
+   * 주소에 demo=graph 를 붙였을 때만 동작하고 평소 화면에는 영향이 없다. */
+  function runDemoFromQuery() {
+    try {
+      if (!/[?&]demo=graph\b/.test(location.search)) return;
+      $("#ai-title").value = "이차함수 그래프";
+      $("#ai-problem").value = "이차함수 y=x^2-4의 그래프가\nx축과 만나는 두 점 A, B의\n좌표를 구하시오.";
+      $("#ai-hint").value = "y=0을 대입";
+      $("#ai-hint-on").checked = true;
+      $("#ai-cutline").checked = true;
+      setAiDiagram({
+        type: "graph",
+        xRange: [-4, 4],
+        yRange: [-6, 6],
+        functions: [{ expr: "x^2-4", label: "y=x^2-4" }],
+        points: [{ x: -2, y: 0, label: "A" }, { x: 2, y: 0, label: "B" }],
+        showGrid: true,
+        showAxes: true
+      });
+      aiFigureMode = "ai";
+      updateFigureToggle();
+      renderAiLabel();
+    } catch (e) {
+      console.warn("demo 실패:", e);
+    }
+  }
+
   /* ==================== 시작 ==================== */
   (async () => {
     const verEl = $("#app-version");
@@ -3614,6 +3835,7 @@ compose : 구성하다"></textarea>
     const engEl = $("#engine-version");
     if (engEl) engEl.textContent = "엔진 v" + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
     setTab("ai");
+    runDemoFromQuery();
     updateProtoBadge();
     renderDiagLast();
     refreshDiagCode();

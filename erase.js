@@ -8,6 +8,7 @@
  *  C15Erase.applyStroke(img, stroke)   획을 흰색으로 칠한다(이미지 자체를 바꿈)
  *  C15Erase.applyStrokes(img, strokes) 여러 획
  *  C15Erase.transformStrokes(strokes, deg, w, h)  회전(시계방향 90° 단위) 시 좌표 변환
+ *  C15Erase.mapPoint(x, y, rect, to)   회전본 좌표 → 라벨 미리보기 좌표(지우개 실시간 동기용)
  *  C15Erase.undo(strokes) / reset()    마지막 획 빼기 / 전체 비우기
  */
 (function (root) {
@@ -133,6 +134,37 @@
     return list;
   }
 
+  /**
+   * 회전본 좌표 (x, y) → 라벨 미리보기 좌표.
+   *   rect: 회전본에서 잘라 낸 사각형 { x, y, w, h }
+   *   to:   라벨 캔버스 크기 { width, height }
+   * 지우개는 회전본에 흰색을 칠하고, 라벨은 그 사진을 384px 로 줄인 것이라
+   * 같은 자리를 칠하려면 자르기·축소 배율만큼 옮겨야 한다.
+   */
+  function mapPoint(x, y, rect, to) {
+    const r = rect || {};
+    const dst = to || {};
+    const bw = Math.max(1, Number(r.w) || 1);
+    const bh = Math.max(1, Number(r.h) || 1);
+    const sw = Math.max(1, Number(dst.width) || 1);
+    const sh = Math.max(1, Number(dst.height) || 1);
+    return {
+      x: (Number(x) - (Number(r.x) || 0)) * (sw / bw),
+      y: (Number(y) - (Number(r.y) || 0)) * (sh / bh)
+    };
+  }
+
+  /** 브러시 반지름을 같은 방식으로 줄인다(가로·세로 배율 평균). */
+  function mapRadius(r, rect, to) {
+    const rr = rect || {};
+    const dst = to || {};
+    const bw = Math.max(1, Number(rr.w) || 1);
+    const bh = Math.max(1, Number(rr.h) || 1);
+    const sw = Math.max(1, Number(dst.width) || 1);
+    const sh = Math.max(1, Number(dst.height) || 1);
+    return Math.max(1, Number(r) * ((sw / bw) + (sh / bh)) / 2);
+  }
+
   function undo(strokes) {
     const list = (strokes || []).slice();
     list.pop();
@@ -168,7 +200,7 @@
     SIZES, sizeInfo, radiusFor,
     newStroke, addPoint,
     stampCircle, applyStroke, applyStrokes,
-    cloneStrokes, transformStrokes,
+    cloneStrokes, transformStrokes, mapPoint, mapRadius,
     undo, reset, countPoints, strokeBounds
   };
 })(typeof window !== "undefined" ? window : globalThis);

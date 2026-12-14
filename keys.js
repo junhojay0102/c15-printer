@@ -5,7 +5,8 @@
  *  암호 스펙 (v1)
  *    PBKDF2-HMAC-SHA256 600,000회 · 랜덤 salt 16바이트 · AES-256-GCM · 랜덤 iv 12바이트
  *    파일: { v:1, alg:"PBKDF2-SHA256-600000/AES-256-GCM", salt:<base64>, iv:<base64>, ct:<base64> }
- *    평문: { v:1, keys:{gemini,deepinfra,fal}, falManualBalance? }
+ *    평문: { v:1, keys:{gemini,fal}, falManualBalance? }
+ *    (v1.1.4부터 DeepInfra 키는 쓰지 않는다. 예전 백업에 deepinfra 가 있어도 조용히 무시한다.)
  *
  *  C15Keys.checkPassword(pw)               { ok, reason, weak }
  *  C15Keys.buildPayload(keys, balance)     { v:1, keys:{…}, falManualBalance? }
@@ -32,7 +33,7 @@
   const TAG_LEN = 16;          // AES-GCM 인증 태그
   const MIN_PASSWORD = 10;
   const MAX_PASSWORD = 256;
-  const KEY_NAMES = ["gemini", "deepinfra", "fal"];
+  const KEY_NAMES = ["gemini", "fal"];
   const MAX_KEY_LEN = 4096;
 
   function fail(code, message) {
