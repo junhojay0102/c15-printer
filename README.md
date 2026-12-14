@@ -83,9 +83,16 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
     3. `GET https://api.wavespeed.ai/api/v3/predictions/{id}/result` 를 **2초 간격**(최대 3분)으로 폴링. `data.status` 가
        `completed` 면 `data.outputs[0]` 이 base64(또는 URL)이고, `failed`/`cancelled`/`timeout`/`deleted` 는 실패다.
        429·5xx·끊김은 폴링을 이어 가고, 제출 요청은 **자동 재시도하지 않는다**(작업이 이미 만들어졌을 수 있어 두 번 청구될 수 있음).
-  - **WaveSpeedAI 잔액**: 공식 `GET https://api.wavespeed.ai/api/v3/balance` → `data.balance`(USD)를 읽어
-    남은 금액과 약 몇 장인지 보여 준다. 키가 틀리거나 조회가 막히면 지어내지 않고 `wavespeed.ai/top-up` 링크와
-    이 기기 사용 횟수·누적 추정액만 보여 준다.
+  - **WaveSpeedAI 잔액·사용량 연동**: 공식 `GET https://api.wavespeed.ai/api/v3/balance` → `data.balance`(USD)를 읽어
+    키를 저장할 때와 복원이 끝난 직후 자동으로 조회하고(잔액 확인 버튼도 있음), 남은 금액과 약 몇 장인지 보여 준다.
+    복원 패널 아래 한 줄은 **`이 기기 유료 복원 N회 · 누적 약 N원 · WaveSpeedAI 잔액 $X.XX`** 로 함께 갱신된다.
+  - **1회 비용 기록**: 공식 문서의 prediction result 응답에는 비용 필드가 없다(문서 필드는 id·model·outputs·urls·status·
+    created_at·error·timings). 그래서 응답에 `cost`/`cost_usd`/`billing.cost` 같은 값이 실려 오면 그 값을 쓰고,
+    없으면 모델 단가(`$0.039`)를 환율 1,325원/$ · 부가세 10%로 환산해 기록한다. 정확한 실제 청구 내역은
+    `POST /api/v3/user/usage_stats`(날짜별·모델별 `total_cost`, 성공분만)나 청구 API(`/billings`)로 볼 수 있지만
+    집계가 늦게 갱신되고 팀에서는 역할 제한이 있어 실시간 표시에는 쓰지 않는다.
+  - 잔액 조회가 키 오류·네트워크로 실패하면 **지어내지 않고** `wavespeed.ai/top-up` 링크와 이 기기 사용 횟수·누적 금액만 남긴다.
+    (공식 잔액 API가 있고 브라우저 CORS도 열려 있어 수동 잔액 입력은 두지 않았다.)
   - 키 발급 `https://wavespeed.ai/accesskey` · 충전 `https://wavespeed.ai/top-up` · 이력 `https://wavespeed.ai/history`
   - 브라우저 직접 호출: 두 주소 모두 `access-control-allow-origin: *` (확인함). 커스텀 헤더는
     `Authorization: Bearer …` 와 `Content-Type: application/json` 만 쓴다(사진 업로드는 FormData 가 boundary 를 정하게 둔다).

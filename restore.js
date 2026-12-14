@@ -174,16 +174,35 @@
     return { base64: s, mime: "image/png" };
   }
 
-  /** 결과 응답 → { status, url?, base64?, error } (completed 일 때만 이미지가 들어 있다) */
+  /** 결과에 실제 청구액이 실려 오면 그 값을, 없으면 null.
+   *  (공식 문서의 result 응답 필드에는 비용이 없어 보통 null → 화면은 모델 단가로 계산한다.
+   *   사용량·청구 API(POST /user/usage_stats · /billings)는 별도라 이 호출에서는 쓰지 않는다.) */
+  function parseCost(d) {
+    const o = d || {};
+    const cands = [
+      o.cost, o.cost_usd, o.price, o.price_usd, o.charge,
+      o.billing && o.billing.cost, o.billing && o.billing.amount,
+      o.usage && o.usage.cost, o.usage && o.usage.cost_usd
+    ];
+    for (let i = 0; i < cands.length; i++) {
+      const v = cands[i];
+      if (v == null) continue;
+      const n = typeof v === "number" ? v : Number(String(v).replace(/[^0-9.\-]/g, ""));
+      if (isFinite(n) && n >= 0) return n;
+    }
+    return null;
+  }
+
+  /** 결과 응답 → { status, url?, base64?, costUsd?, error } (completed 일 때만 이미지가 들어 있다) */
   function parseResult(payload) {
     const p = payload || {};
     const d = p.data || p;
     const status = String((d && d.status) || "").toLowerCase();
     if (status === "completed") {
       const out = parseOutput(d.outputs);
-      return { status: status, url: out.url, base64: out.base64, mime: out.mime, error: "" };
+      return { status: status, url: out.url, base64: out.base64, mime: out.mime, costUsd: parseCost(d), error: "" };
     }
-    return { status: status, error: String((d && d.error) || p.message || "") };
+    return { status: status, costUsd: null, error: String((d && d.error) || p.message || "") };
   }
 
   /** 업로드 응답 → download_url */
@@ -378,7 +397,7 @@
         const payload = await readJson(res);
         const r = parseResult(payload);
         if (r.status === "completed") {
-          return { status: r.status, url: r.url, base64: r.base64, mime: r.mime, id: id, attempts: attempts };
+          return { status: r.status, url: r.url, base64: r.base64, mime: r.mime, costUsd: r.costUsd, id: id, attempts: attempts };
         }
         if (FINAL_FAIL[r.status]) {
           const why = r.error ? " (" + r.error.slice(0, 140) + ")" : "";
@@ -434,6 +453,7 @@
 
     return {
       status: r.status, url: r.url, base64: r.base64, mime: r.mime || "image/png",
+      costUsd: r.costUsd != null ? r.costUsd : null,
       provider: "wavespeed", model: o.model || WS_MODEL,
       predictionId: s.id, uploadUrl: uploadUrl, attempts: r.attempts
     };
@@ -562,7 +582,7 @@
     MODELS, RESTORE_PROMPT, USAGE_KEY, FINAL_FAIL,
     modelById, providerOf, modelInfo,
     b64ToBytes, dataUri, splitDataUri, extOf, resultUrl,
-    buildWaveSpeedBody, parseSubmit, parseResult, parseOutput, parseUpload, errorMessage,
+    buildWaveSpeedBody, parseSubmit, parseResult, parseOutput, parseUpload, parseCost, errorMessage,
     uploadImage, submit, pollResult, requestWaveSpeed, edit, fetchImageBase64,
     parseBalance, wavespeedBalance, imagesLeft,
     emptyUsage, loadUsage, recordUsage

@@ -351,6 +351,9 @@ JS_TESTS = r"""
   var noOut = null;
   try { RS.parseOutput([]); } catch (e) { noOut = e; }
   check("결과: 빈 outputs 거부", noOut && /이미지/.test(noOut.message));
+  check("비용: 응답 cost 필드 있으면 그 값", RS.parseResult({ data: { status: "completed", outputs: ["QUJD"], cost: 0.039 } }).costUsd === 0.039);
+  check("비용: 문자열·중첩 필드도 읽기", RS.parseCost({ billing: { cost: "0.0123" } }) === 0.0123 && RS.parseCost({ usage: { cost_usd: 0.02 } }) === 0.02);
+  check("비용: 없으면 null(단가로 계산)", RS.parseResult({ data: { status: "completed", outputs: ["QUJD"] } }).costUsd === null && RS.parseCost({}) === null && RS.parseCost(null) === null);
   check("업로드 응답 download_url", RS.parseUpload({ data: { download_url: "https://cdn.wavespeed.ai/in/a.jpg" } }) === "https://cdn.wavespeed.ai/in/a.jpg" &&
     RS.parseUpload({ download_url: "x" }) === "x");
 
@@ -754,6 +757,7 @@ JS_TESTS = r"""
         JSON.stringify({ b: wr.base64, a: wr.attempts }));
       check("결과 조회 주소", wsCalls.filter(function (c) { return c.url.indexOf("/predictions/") >= 0; })[0].url ===
         "https://api.wavespeed.ai/api/v3/predictions/pred_1/result");
+      check("파이프라인: 비용 필드 없으면 costUsd null", wr.costUsd === null, String(wr.costUsd));
 
       /* 이미지 URL 이 있으면 업로드는 건너뛴다 */
       var skipCalls = [];
@@ -765,6 +769,14 @@ JS_TESTS = r"""
       var skipR = await RS.requestWaveSpeed({ apiKey: "k", prompt: "p", imageUrl: "https://cdn.wavespeed.ai/in/x.jpg", fetchImpl: skipFetch, intervalMs: 1, wait: noWait });
       check("이미지 URL 이 있으면 업로드 생략", skipCalls.length === 2 && skipR.url === "https://cdn.wavespeed.ai/o.png" && skipR.uploadUrl === "https://cdn.wavespeed.ai/in/x.jpg",
         skipCalls.join(" | "));
+
+      /* 결과에 실제 비용이 실려 오면 그대로 전달 */
+      var costFetch = function (url) {
+        if (url.indexOf("/predictions/") >= 0) return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":{"status":"completed","outputs":["QUJD"],"cost":0.039}}'); } });
+        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":{"id":"pred_5"}}'); } });
+      };
+      var costR = await RS.requestWaveSpeed({ apiKey: "k", prompt: "p", imageUrl: "https://x/y.png", fetchImpl: costFetch, intervalMs: 1, wait: noWait });
+      check("결과의 실제 비용 전달", costR.costUsd === 0.039, String(costR.costUsd));
 
       /* edit(): 어떤 id 든 WaveSpeedAI 로 */
       var editR = await RS.edit({
@@ -1466,6 +1478,11 @@ def file_checks(results):
     results.append(("잔액 수동 입력 대신 공식 잔액 API", 'id="ai-fal-baseline"' not in html and
                     "c15_fal_baseline_usd" not in html and "RESTORE.wavespeedBalance" in html, ""))
     results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html and "이 기기 유료 복원 <b>" in html, ""))
+    results.append(("사용량·잔액 한 줄 연동", "누적 약 <b>" in html and "WaveSpeedAI 잔액 <b>" in html and
+                    "wsLastBalance != null" in html, ""))
+    results.append(("실제 청구액 있으면 그 값으로 기록", "r.costUsd != null" in html and "실제 청구 $" in html and
+                    "단가 기준" in html, ""))
+    results.append(("복원 후 잔액 자동 새로고침", "refreshWsBalance({ silent: true })" in html, ""))
     results.append(("복원 실행 전 확인창", "유료 AI 복원을 실행할까" in html, ""))
     results.append(("무료 Gemini 힌트 덧붙이기", 'id="ai-restore-hint"' in html, ""))
     results.append(("키 하드코딩 없음", not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", html) and
@@ -1477,6 +1494,8 @@ def file_checks(results):
                     "api.deepinfra.com" not in restore_js and 'provider: "deepinfra"' not in restore_js, ""))
     results.append(("복원은 업로드→제출→폴링", "media/upload/binary" in restore_js and "predictions/" in restore_js and
                     "enable_base64_output" in restore_js, ""))
+    results.append(("공식 잔액 API 연동", "/balance" in restore_js and "parseBalance" in restore_js and
+                    "wavespeedBalance" in restore_js and "WaveSpeedAI 잔액 <b>" in html, ""))
 
     # 이진화 임계값 슬라이더
     results.append(("이진화 함수(scan.js)", "function binarizeThreshold" in scan_js and "binarizeThreshold" in scan_js.split("root.C15Scan")[-1], ""))

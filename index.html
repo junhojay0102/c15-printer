@@ -2349,6 +2349,7 @@ compose : 구성하다"></textarea>
 
   /* 잔액·사용량 한 줄 (WaveSpeedAI 공식 잔액 API: GET /api/v3/balance) */
   let wsBalanceDone = false;
+  let wsLastBalance = null;      // 마지막으로 확인한 실제 남은 잔액($)
 
   async function refreshWsBalance(opts) {
     const el = $("#ai-ws-balance-text");
@@ -2368,10 +2369,12 @@ compose : 구성하다"></textarea>
     wsBalanceDone = true;
     if (r && r.usd != null) {
       const usd = Number(r.usd);
+      wsLastBalance = usd;
       savePref("c15_ws_last_usd", usd);
       savePref("c15_ws_last_ts", Date.now());
       el.innerHTML = `WaveSpeedAI 남은 잔액 <b>$${usd.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(usd)}장</b> 남음 <span style="opacity:.7">(장당 $${RESTORE.WS_USD_PER_IMAGE})</span>`;
     } else {
+      wsLastBalance = null;
       const why = r && r.status === 401 ? "키가 맞지 않아"
         : r && r.reason === "network" ? "네트워크·CORS로 막혔어"
         : "잔액 조회 API를 쓸 수 없어";
@@ -2380,11 +2383,15 @@ compose : 구성하다"></textarea>
     updateUsageText();
   }
 
+  /* 사용량·잔액 한 줄: 이 기기 N회 · 누적 약 N원 · WaveSpeedAI 잔액 $X.XX */
   function updateUsageText() {
     const el = $("#ai-restore-usage");
     if (!el) return;
     const u = RESTORE.loadUsage(storage);
-    el.innerHTML = `이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`;
+    const parts = [`이 기기 유료 복원 <b>${u.count}회</b> · 누적 약 <b>${u.krw}원</b>`];
+    if (wsLastBalance != null) parts.push(`WaveSpeedAI 잔액 <b>$${Number(wsLastBalance).toFixed(2)}</b>`);
+    else if (wsKey()) parts.push("WaveSpeedAI 잔액 확인 전");
+    el.innerHTML = parts.join(" · ");
   }
 
   $("#ai-ws-balance-refresh").addEventListener("click", () => refreshWsBalance());
@@ -2704,9 +2711,13 @@ compose : 구성하다"></textarea>
       const clean = SCAN.processScan(rgba, { mode: "document", strength: 40 });
       restoreResultCanvas = canvasFromImage(SCAN.toWidth(clean, WIDTH));
       renderAiLabel();
-      const u = RESTORE.recordUsage(storage, m.id, m.krw, m.provider);
+      // 응답에 실제 청구액이 실려 오면 그 값으로, 없으면 모델 단가($0.039)로 기록한다.
+      const realUsd = r && r.costUsd != null ? Number(r.costUsd) : null;
+      const usedUsd = realUsd != null ? realUsd : m.usd;
+      const krw = Math.round(usedUsd * 1.1 * RESTORE.USD_KRW);
+      const u = RESTORE.recordUsage(storage, m.id, krw, m.provider);
       const secs = Math.round((Date.now() - t0) / 1000);
-      setRestoreStatus(`복원 완료 · ${m.short} · ${secs}초 · 이 기기 누적 ${u.count}회/${u.krw}원. 필요하면 아래 지우개로 더 다듬어.`, "ok");
+      setRestoreStatus(`복원 완료 · ${m.short} · ${secs}초 · 이번 ${krw}원(${realUsd != null ? "실제 청구 $" + realUsd.toFixed(3) : "단가 기준"}) · 이 기기 누적 ${u.count}회/${u.krw}원. 필요하면 아래 지우개로 더 다듬어.`, "ok");
       updateUsageText();
       refreshWsBalance({ silent: true });
     } catch (e) {
