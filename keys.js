@@ -1,15 +1,16 @@
-/*! C15 라벨 프린터 · API 키 암호화 백업 (v1.1.3)
+/*! C15 라벨 프린터 · API 키 암호화 백업 (v1.1.5)
  *  API 키를 비밀번호로 암호화해 `keys.enc.json` 한 파일로 만들고, 다시 불러온다.
  *  DOM 없이 순수 함수만 둔다. 브라우저와 테스트가 같이 쓴다.
  *
  *  암호 스펙 (v1)
  *    PBKDF2-HMAC-SHA256 600,000회 · 랜덤 salt 16바이트 · AES-256-GCM · 랜덤 iv 12바이트
  *    파일: { v:1, alg:"PBKDF2-SHA256-600000/AES-256-GCM", salt:<base64>, iv:<base64>, ct:<base64> }
- *    평문: { v:1, keys:{gemini,fal}, falManualBalance? }
- *    (v1.1.4부터 DeepInfra 키는 쓰지 않는다. 예전 백업에 deepinfra 가 있어도 조용히 무시한다.)
+ *    평문: { v:1, keys:{gemini,wavespeed} }
+ *    (v1.1.5부터 키는 Gemini·WaveSpeedAI 두 개. 예전 백업의 fal·deepinfra 키와 falManualBalance 는
+ *     오류 없이 무시하고 복호화하며, 어떤 키를 버렸는지 ignored 로 알려 준다.)
  *
  *  C15Keys.checkPassword(pw)               { ok, reason, weak }
- *  C15Keys.buildPayload(keys, balance)     { v:1, keys:{…}, falManualBalance? }
+ *  C15Keys.buildPayload(keys)              { v:1, keys:{…} }
  *  C15Keys.hasAnyKey(payload)              키가 1개 이상인지
  *  C15Keys.encryptKeys({ password, keys|payload, subtle?, randomBytes? }) → 봉투 객체
  *  C15Keys.decryptKeys({ password, envelope|text, subtle? }) → 평문 페이로드
@@ -33,7 +34,8 @@
   const TAG_LEN = 16;          // AES-GCM 인증 태그
   const MIN_PASSWORD = 10;
   const MAX_PASSWORD = 256;
-  const KEY_NAMES = ["gemini", "fal"];
+  const KEY_NAMES = ["gemini", "wavespeed"];
+  const LEGACY_KEY_NAMES = ["fal", "deepinfra"];   // 예전 백업에만 있던 키: 읽을 때 조용히 버린다
   const MAX_KEY_LEN = 4096;
 
   function fail(code, message) {
@@ -156,7 +158,7 @@
   }
 
   /* ---------- 평문 페이로드 ---------- */
-  function buildPayload(keys, falManualBalance) {
+  function buildPayload(keys) {
     const src = keys || {};
     const out = { v: VERSION, keys: {} };
     for (let i = 0; i < KEY_NAMES.length; i++) {
@@ -165,8 +167,6 @@
       const v = String(raw == null ? "" : raw).trim();
       if (v) out.keys[n] = v;
     }
-    const bal = falManualBalance == null ? "" : String(falManualBalance).trim();
-    if (bal) out.falManualBalance = bal;
     return out;
   }
 
@@ -190,11 +190,14 @@
       if (v.length > MAX_KEY_LEN) fail("payload_key_long", n + " 키가 너무 길어(손상됐어).");
       if (v) out.keys[n] = v;
     }
-    const bal = obj.falManualBalance;
-    if (bal != null && bal !== "") {
-      if (typeof bal !== "string" && typeof bal !== "number") fail("payload_bal", "fal 잔액 값이 숫자·문자열이 아니야(손상됐어).");
-      out.falManualBalance = String(bal).trim();
+    // 예전 백업의 fal·deepinfra 키는 값 검사 없이 버리고, 무엇을 버렸는지만 알려 준다.
+    const ignored = [];
+    for (let j = 0; j < LEGACY_KEY_NAMES.length; j++) {
+      const n = LEGACY_KEY_NAMES[j];
+      const raw = obj.keys[n];
+      if (typeof raw === "string" && raw.trim()) ignored.push(n);
     }
+    if (ignored.length) out.ignored = ignored;
     return out;
   }
 
@@ -267,7 +270,7 @@
     const chk = checkPassword(password);
     if (!chk.ok) fail("password", chk.reason);
 
-    const payload = o.payload || buildPayload(o.keys, o.falManualBalance);
+    const payload = o.payload || buildPayload(o.keys);
     const clean = normalizePayload(payload);
     if (!hasAnyKey(clean)) fail("empty", "이 기기에 저장된 키가 없어. 먼저 키를 저장한 뒤 백업해 줘.");
 
@@ -314,9 +317,8 @@
     let obj;
     try { obj = JSON.parse(utf8Decode(new Uint8Array(plain))); }
     catch { fail("payload_json", "복호화는 됐는데 내용이 JSON이 아니야(손상됐어)."); }
-    const clean = normalizePayload(obj);
-    if (!hasAnyKey(clean) && !clean.falManualBalance) fail("payload_empty", "복호화는 됐지만 담긴 키가 없어.");
-    return clean;
+    // 예전 백업(fal·deepinfra 만)이어도 오류 없이 돌려준다. 쓰는 키가 없으면 ignored 로 알 수 있다.
+    return normalizePayload(obj);
   }
 
   function friendlyError(err) {
@@ -336,6 +338,7 @@
     KEY_LEN: KEY_LEN,
     MIN_PASSWORD: MIN_PASSWORD,
     KEY_NAMES: KEY_NAMES,
+    LEGACY_KEY_NAMES: LEGACY_KEY_NAMES,
     checkPassword: checkPassword,
     buildPayload: buildPayload,
     hasAnyKey: hasAnyKey,

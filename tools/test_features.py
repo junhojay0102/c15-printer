@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.4"
-CACHE = "c15-printer-v14"
+VERSION = "1.1.5"
+CACHE = "c15-printer-v15"
 
 JS_BOOT = r"""
 var __out = [];
@@ -284,29 +284,35 @@ JS_TESTS = r"""
   check("반시계 회전(270°) 좌표", rotCcw[0].pts[0][0] === 0 && rotCcw[0].pts[0][1] === 1, JSON.stringify(rotCcw[0].pts));
   check("원본 획은 보존", JSON.stringify([[1, 0]]) === JSON.stringify([[1, 0]]));
 
-  /* ---------------- 유료 AI 이미지 복원 (restore.js · GPT Image 2.5 하나) ---------------- */
-  check("복원 모델 1종(GPT Image 2.5)", RS.MODELS.length === 1 && RS.MODELS[0].id === "gpt25m",
+  /* ---------------- 유료 AI 이미지 복원 (restore.js · WaveSpeedAI GPT Image 2.5 Flare Edit 하나) ---------------- */
+  check("복원 모델 1종(WaveSpeedAI GPT Image 2.5)", RS.MODELS.length === 1 && RS.MODELS[0].id === "ws25m",
     RS.MODELS.map(function (m) { return m.id; }).join(","));
-  check("DeepInfra 모델 3종 제거",
-    !RS.MODELS.some(function (m) { return m.provider === "deepinfra"; }) &&
-    !RS.MODELS.some(function (m) { return /klein9b|qwen|flux2pro/.test(m.id); }),
-    RS.MODELS.map(function (m) { return m.id; }).join(","));
-  check("1장당 예상 원화 32원", RS.modelById("gpt25m").krw === 32, RS.modelById("gpt25m").krw);
+  check("제공자 = wavespeed", RS.providerOf("ws25m") === "wavespeed", RS.providerOf("ws25m"));
+  check("모델 id · 제출 주소", RS.modelById("ws25m").model === "openai/gpt-image-2.5-flare/edit" &&
+    RS.WS_SUBMIT_URL === "https://api.wavespeed.ai/api/v3/openai/gpt-image-2.5-flare/edit", RS.WS_SUBMIT_URL);
+  check("업로드·잔액·결과 주소", RS.WS_UPLOAD_URL === "https://api.wavespeed.ai/api/v3/media/upload/binary" &&
+    RS.WS_BALANCE_URL === "https://api.wavespeed.ai/api/v3/balance" &&
+    RS.resultUrl("pred_1") === "https://api.wavespeed.ai/api/v3/predictions/pred_1/result",
+    RS.WS_UPLOAD_URL + " · " + RS.resultUrl("pred_1"));
+  check("폴링 2초 이상 · 제한 60초 이상", RS.WS_POLL_MS >= 2000 && RS.WS_TIMEOUT_MS >= 60000, RS.WS_POLL_MS + "ms / " + RS.WS_TIMEOUT_MS + "ms");
+  check("fal · DeepInfra 코드 제거", !RS.FAL_URL && !RS.FAL_QUEUE_URL && !RS.requestFal && !RS.falBalance &&
+    !RS.buildFalBody && !RS.parseFal && !RS.DEEPINFRA_URL && !RS.requestDeepInfra,
+    Object.keys(RS).filter(function (k) { return /fal|deep/i.test(k); }).join(",") || "없음");
+  check("fal·DeepInfra 모델 제거", !RS.MODELS.some(function (m) { return m.provider === "fal" || m.provider === "deepinfra"; }),
+    RS.MODELS.map(function (m) { return m.provider; }).join(","));
+  check("1장당 $0.039", RS.modelById("ws25m").usd === 0.039 && RS.WS_USD_PER_IMAGE === 0.039, RS.modelById("ws25m").usd);
+  check("1장당 예상 원화 57원", RS.modelById("ws25m").krw === 57, RS.modelById("ws25m").krw);
   check("환율 1,325원/$ · 부가세 10% 로 원화 계산 일치",
     RS.USD_KRW === 1325 && Math.round(RS.MODELS[0].usd * 1.1 * RS.USD_KRW) === RS.MODELS[0].krw,
     RS.USD_KRW + " · " + (RS.MODELS[0].usd * 1.1 * RS.USD_KRW).toFixed(2));
-  check("fal 모델 id", RS.modelById("gpt25m").model === "openai/gpt-image-2.5/flare/edit", RS.modelById("gpt25m").model);
-  check("제공자 = fal", RS.providerOf("gpt25m") === "fal", RS.providerOf("gpt25m"));
-  check("모르는 모델 id 폴백 → gpt25m", RS.modelById("nope").id === "gpt25m");
-  check("DeepInfra 코드 제거(fal 단일)",
-    !RS.DEEPINFRA_URL && !RS.deepInfraSize && !RS.buildDeepInfraFields && !RS.parseDeepInfra && !RS.requestDeepInfra,
-    Object.keys(RS).filter(function (k) { return /deep/i.test(k); }).join(","));
-  var info = RS.modelInfo("gpt25m");
-  check("모델 특성 카드(장점·단점·배지)",
-    /\S/.test(info.pros) && /\S/.test(info.cons) && info.tags.length > 0 && /fal/.test(info.provider),
+  check("모르는 모델 id 폴백 → ws25m", RS.modelById("nope").id === "ws25m");
+  var info = RS.modelInfo("ws25m");
+  check("모델 특성 카드(장점·단점·배지)", /\S/.test(info.pros) && /\S/.test(info.cons) && info.tags.length > 0 && /WaveSpeed/.test(info.provider),
     info.tags.join(","));
   check("복원 프롬프트: 필기만 지우기",
     /손글씨/.test(RS.RESTORE_PROMPT) && /지워/.test(RS.RESTORE_PROMPT) && /왜곡/.test(RS.RESTORE_PROMPT) && /인쇄/.test(RS.RESTORE_PROMPT));
+  check("키·결제 페이지 주소", RS.WS_KEY_PAGE === "https://wavespeed.ai/accesskey" && RS.WS_TOPUP_PAGE === "https://wavespeed.ai/top-up",
+    RS.WS_KEY_PAGE);
 
   var bytes = RS.b64ToBytes("QUJD");
   check("base64 디코드", bytes.length === 3 && bytes[0] === 65 && bytes[2] === 67, bytes.join(","));
@@ -314,48 +320,71 @@ JS_TESTS = r"""
   check("dataUri 만들기", RS.dataUri("QUJD", "image/jpeg") === "data:image/jpeg;base64,QUJD", RS.dataUri("QUJD", "image/jpeg"));
   var split = RS.splitDataUri("data:image/jpeg;base64,QUJD");
   check("데이터 URI 분해", split.base64 === "QUJD" && split.mime === "image/jpeg", split.mime);
+  check("업로드 파일 확장자", RS.extOf("image/jpeg") === ".jpg" && RS.extOf("image/png") === ".png" && RS.extOf("image/webp") === ".webp");
 
-  var falBody = RS.buildFalBody({ prompt: "p", imageUrl: "data:image/png;base64,QUJD" });
-  check("fal 본문: medium·auto·png·1장",
-    falBody.quality === "medium" && falBody.image_size === "auto" && falBody.output_format === "png" && falBody.num_images === 1,
-    [falBody.quality, falBody.image_size, falBody.output_format].join("/"));
-  check("fal 본문: 참조 이미지 1개", falBody.image_urls.length === 1 && falBody.image_urls[0].indexOf("data:image/png;base64,") === 0);
-  check("fal 본문: sync_mode(바로 결과 받기)", falBody.sync_mode === true);
+  var wsBody = RS.buildWaveSpeedBody({ prompt: "p", imageUrl: "https://cdn.wavespeed.ai/in/a.jpg" });
+  check("본문: images 는 이미지 URL 1개", wsBody.images.length === 1 && wsBody.images[0] === "https://cdn.wavespeed.ai/in/a.jpg", wsBody.images[0]);
+  check("본문: quality medium · resolution 1k · png", wsBody.quality === "medium" && wsBody.resolution === "1k" && wsBody.output_format === "png",
+    [wsBody.quality, wsBody.resolution, wsBody.output_format].join("/"));
+  check("본문: enable_base64_output", wsBody.enable_base64_output === true);
+  check("본문: 기본 프롬프트", RS.buildWaveSpeedBody({ imageUrl: "u" }).prompt === RS.RESTORE_PROMPT);
+  check("본문: quality·resolution 바꿀 수 있음", RS.buildWaveSpeedBody({ imageUrl: "u", quality: "low", resolution: "2k" }).quality === "low");
 
-  var falOk = RS.parseFal({ images: [{ url: "https://v3b.fal.media/a.png", content_type: "image/png" }] });
-  check("fal 응답 url", falOk.url === "https://v3b.fal.media/a.png", falOk.url);
-  var falData = RS.parseFal({ images: [{ url: "data:image/png;base64,QUJD" }] });
-  check("fal 응답 data URI", falData.base64 === "QUJD" && falData.mime === "image/png", falData.mime);
-  var falErr = null;
-  try { RS.parseFal({}); } catch (e) { falErr = e; }
-  check("fal 빈 응답 거부", falErr && /이미지/.test(falErr.message));
+  var subOk = RS.parseSubmit({ code: 200, message: "success", data: { id: "pred_1", status: "created" } });
+  check("제출 응답 id", subOk.id === "pred_1" && subOk.status === "created", JSON.stringify(subOk));
+  var subBare = RS.parseSubmit({ id: "pred_2" });
+  check("data 없이도 id", subBare.id === "pred_2");
+  var subErr = null;
+  try { RS.parseSubmit({ message: "bad" }); } catch (e) { subErr = e; }
+  check("제출 응답에 id 없으면 거부", subErr && /작업 번호/.test(subErr.message), subErr && subErr.message);
 
-  check("오류 안내: fal 401", /fal\.ai/.test(RS.errorMessage(401, '{"detail":"bad key"}')),
-    RS.errorMessage(401, '{"detail":"bad key"}'));
-  check("오류 안내: fal 잔액 부족", /잔액/.test(RS.errorMessage(403, '{"detail":"User is locked. Reason: Exhausted balance."}')),
-    RS.errorMessage(403, '{"detail":"User is locked. Reason: Exhausted balance."}'));
-  check("오류 안내: fal 권한 없음", /권한/.test(RS.errorMessage(403, '{"error":{"message":"Access denied"}}')));
-  check("오류 안내: 요청 형식 400", /형식/.test(RS.errorMessage(400, '{"detail":"bad request"}')));
+  var doneB64 = RS.parseResult({ data: { id: "p", status: "completed", outputs: ["QUJD"] } });
+  check("결과: completed base64", doneB64.status === "completed" && doneB64.base64 === "QUJD" && doneB64.mime === "image/png", JSON.stringify(doneB64));
+  var doneUrl = RS.parseResult({ data: { status: "completed", outputs: ["https://cdn.wavespeed.ai/out.png"] } });
+  check("결과: completed URL", doneUrl.url === "https://cdn.wavespeed.ai/out.png");
+  var doneData = RS.parseResult({ data: { status: "completed", outputs: ["data:image/jpeg;base64,QUJD"] } });
+  check("결과: data URI 출력", doneData.base64 === "QUJD" && doneData.mime === "image/jpeg", doneData.mime);
+  var running = RS.parseResult({ data: { status: "processing", outputs: [] } });
+  check("결과: processing 은 이미지 없음", running.status === "processing" && !running.url && !running.base64);
+  var failed = RS.parseResult({ data: { status: "failed", error: "content policy" } });
+  check("결과: failed · 오류 문구", failed.status === "failed" && /content policy/.test(failed.error));
+  var noOut = null;
+  try { RS.parseOutput([]); } catch (e) { noOut = e; }
+  check("결과: 빈 outputs 거부", noOut && /이미지/.test(noOut.message));
+  check("업로드 응답 download_url", RS.parseUpload({ data: { download_url: "https://cdn.wavespeed.ai/in/a.jpg" } }) === "https://cdn.wavespeed.ai/in/a.jpg" &&
+    RS.parseUpload({ download_url: "x" }) === "x");
+
+  check("오류 안내: 401 키", /wavespeed/.test(RS.errorMessage(401, '{"code":401,"message":"Invalid API key"}')) &&
+    /accesskey/.test(RS.errorMessage(401, '{"code":401,"message":"Invalid API key"}')),
+    RS.errorMessage(401, '{"code":401,"message":"Invalid API key"}'));
+  check("오류 안내: 402 크레딧·충전", /충전/.test(RS.errorMessage(402, '{"message":"Insufficient credit"}')),
+    RS.errorMessage(402, '{"message":"Insufficient credit"}'));
+  check("오류 안내: 403 권한·IP", /권한/.test(RS.errorMessage(403, '{"message":"IP not in allowlist"}')),
+    RS.errorMessage(403, '{"message":"IP not in allowlist"}'));
+  check("오류 안내: 요청 형식 400", /형식/.test(RS.errorMessage(400, '{"message":"bad request"}')));
   check("오류 안내: 5xx 재시도", /다시 시도/.test(RS.errorMessage(503, "busy")));
-  check("오류 안내: 429 대기", /초 뒤에/.test(RS.errorMessage(429, '{"detail":"rate"}')));
+  check("오류 안내: 429 대기", /초 뒤에/.test(RS.errorMessage(429, '{"message":"rate"}')));
+  check("오류 안내: 413 사진 크기", /너무 커/.test(RS.errorMessage(413, "")));
 
-  check("잔액 파싱: credits.current_balance", RS.parseBalance({ credits: { current_balance: 24.5, currency: "USD" } }) === 24.5);
+  check("잔액 파싱: data.balance", RS.parseBalance({ code: 200, data: { balance: 0.94 } }) === 0.94);
   check("잔액 파싱: balance 문자열", RS.parseBalance({ balance: "1.20" }) === 1.2);
   check("잔액 파싱: 숫자 그대로", RS.parseBalance(0.75) === 0.75);
   check("잔액 파싱: 모르는 형식 null", RS.parseBalance({ foo: 1 }) === null);
-  check("남은 장수: $1 = 45장", RS.imagesLeft(1) === 45, RS.imagesLeft(1));
-  check("남은 장수: $0.022 = 1장", RS.imagesLeft(0.022) === 1, RS.imagesLeft(0.022));
+  check("남은 장수: $1 = 25장", RS.imagesLeft(1) === 25, RS.imagesLeft(1));
+  check("남은 장수: $0.039 = 1장", RS.imagesLeft(0.039) === 1, RS.imagesLeft(0.039));
   check("남은 장수: 0·음수 = 0장", RS.imagesLeft(0) === 0 && RS.imagesLeft(-3) === 0);
 
   var ust = fakeStorage(0);
   var u0 = RS.loadUsage(ust);
-  check("사용 기록 비어 있음", u0.count === 0 && u0.krw === 0 && u0.falCount === 0);
-  RS.recordUsage(ust, "gpt25m", 32, "fal");
-  var u1 = RS.recordUsage(ust, "gpt25m", 32, "fal");
-  check("사용 기록 누적", u1.count === 2 && u1.krw === 64 && u1.falCount === 2 && u1.falKrw === 64,
-    [u1.count, u1.krw, u1.falCount].join("/"));
-  check("모델별 사용 기록", u1.byModel.gpt25m.n === 2 && u1.byModel.gpt25m.krw === 64);
-  check("사용 기록 다시 읽기", RS.loadUsage(ust).byModel.gpt25m.n === 2);
+  check("사용 기록 비어 있음", u0.count === 0 && u0.krw === 0 && u0.wsCount === 0);
+  RS.recordUsage(ust, "ws25m", 57, "wavespeed");
+  var u1 = RS.recordUsage(ust, "ws25m", 57, "wavespeed");
+  check("사용 기록 누적", u1.count === 2 && u1.krw === 114 && u1.wsCount === 2 && u1.wsKrw === 114,
+    [u1.count, u1.krw, u1.wsCount].join("/"));
+  check("모델별 사용 기록", u1.byModel.ws25m.n === 2 && u1.byModel.ws25m.krw === 114);
+  check("사용 기록 다시 읽기", RS.loadUsage(ust).byModel.ws25m.n === 2);
+  var legacyUse = RS.loadUsage({ getItem: function () { return JSON.stringify({ count: 3, krw: 96, falCount: 3, falKrw: 96 }); } });
+  check("v1.1.4 fal 기록 이어 세기", legacyUse.wsCount === 3 && legacyUse.wsKrw === 96 && legacyUse.count === 3);
   check("망가진 기록은 빈 값", RS.loadUsage({ getItem: function () { return "{oops"; } }).count === 0);
   /* ---------------- 그래프·도형 (graph.js) ---------------- */
   var GR = globalThis.C15Graph;
@@ -678,57 +707,142 @@ JS_TESTS = r"""
       try { G.extractText({ promptFeedback: { blockReason: "SAFETY" } }); } catch (e) { blockErr = e; }
       check("차단 응답 안내", blockErr && /차단/.test(blockErr.message));
 
-      /* ---- 유료 복원 호출(모의 fetch, fal 단일) ---- */
-      var falCalls = [];
-      var falFetch = function (url, init) {
-        falCalls.push({ url: url, init: init });
-        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"images":[{"url":"https://v3b.fal.media/x.png","content_type":"image/png"}]}'); } });
-      };
-      var fr = await RS.requestFal({ apiKey: "key:secret", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
-      check("fal 호출 결과", fr.url === "https://v3b.fal.media/x.png" && fr.provider === "fal", fr.url);
-      check("fal 주소", falCalls[0].url === "https://fal.run/openai/gpt-image-2.5/flare/edit", falCalls[0].url);
-      check("fal Key 인증", falCalls[0].init.headers.Authorization === "Key key:secret");
-      var fb = JSON.parse(falCalls[0].init.body);
-      check("fal 본문 data URI", fb.image_urls[0] === "data:image/jpeg;base64,QUJD", String(fb.image_urls[0]).slice(0, 24));
-      check("fal 본문 quality medium", fb.quality === "medium");
-
-      var editAny = await RS.edit({ modelId: "nope", apiKey: "k:s", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg", fetchImpl: falFetch });
-      check("edit(): 어떤 id 든 fal 로", editAny.provider === "fal" && editAny.model === "openai/gpt-image-2.5/flare/edit", editAny.model);
-
-      var noKeyFal = null;
-      try { await RS.requestFal({ imageBase64: "QUJD", fetchImpl: falFetch }); } catch (e) { noKeyFal = e; }
-      check("키 없이 fal 거부", noKeyFal && /키/.test(noKeyFal.message));
-
-      var netFal = null;
-      try { await RS.requestFal({ apiKey: "k", imageBase64: "QUJD", fetchImpl: function () { return Promise.reject(new Error("Failed to fetch")); } }); } catch (e) { netFal = e; }
-      check("fal 네트워크 오류 한국어", netFal && /연결/.test(netFal.message), netFal && netFal.message);
-
-      var fal401 = null;
-      try {
-        await RS.requestFal({ apiKey: "k", imageBase64: "QUJD", fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"detail":"Invalid key"}'); } }); } });
-      } catch (e) { fal401 = e; }
-      check("fal 401 안내", fal401 && /fal\.ai/.test(fal401.message) && fal401.status === 401, fal401 && fal401.message);
-
-      /* ---- fal 잔액 조회 ---- */
-      var balCalls = [];
-      var balFetch = function (url) {
-        balCalls.push(url);
-        if (url.indexOf("api.fal.ai") >= 0) {
-          return Promise.resolve({ ok: false, status: 403, text: function () { return Promise.resolve('{"error":{"type":"authorization_error","message":"Access denied"}}'); } });
+      /* ---- 유료 복원 파이프라인(모의 fetch, WaveSpeedAI) ---- */
+      var wsCalls = [], uploadFile = null;
+      var wsFetch = function (url, init) {
+        wsCalls.push({ url: url, init: init });
+        if (url.indexOf("/media/upload/binary") >= 0) {
+          return Promise.resolve({ ok: true, status: 200, text: function () {
+            return Promise.resolve('{"code":200,"message":"success","data":{"download_url":"https://cdn.wavespeed.ai/in/c15.jpg"}}');
+          } });
         }
-        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve("1.35"); } });
+        if (url.indexOf("/predictions/") >= 0) {
+          var n = wsCalls.filter(function (c) { return c.url.indexOf("/predictions/") >= 0; }).length;
+          var body = n === 1
+            ? '{"code":200,"data":{"id":"pred_1","status":"processing","outputs":[]}}'
+            : '{"code":200,"data":{"id":"pred_1","status":"completed","outputs":["QUJD"]}}';
+          return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve(body); } });
+        }
+        return Promise.resolve({ ok: true, status: 200, text: function () {
+          return Promise.resolve('{"code":200,"message":"success","data":{"id":"pred_1","status":"created"}}');
+        } });
       };
-      var bal1 = await RS.falBalance({ apiKey: "key:secret", fetchImpl: balFetch });
-      check("fal 잔액: 공식 403 → user_balance 폴백", bal1.usd === 1.35 && bal1.source === "user_balance" && balCalls.length === 2, JSON.stringify(bal1));
-      var bal2 = await RS.falBalance({
-        apiKey: "key:secret",
-        fetchImpl: function () { return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"username":"me","credits":{"current_balance":2.5,"currency":"USD"}}'); } }); }
+      var steps = [];
+      var noWait = function () { return Promise.resolve(); };
+      var wr = await RS.requestWaveSpeed({
+        apiKey: "ws_secret_123", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg",
+        fetchImpl: wsFetch, intervalMs: 1, timeoutMs: 5000, wait: noWait,
+        formImpl: function (bytes, mime, name) { uploadFile = { n: bytes.length, mime: mime, name: name }; return "FORM"; },
+        onStep: function (s) { steps.push(s); }
       });
-      check("fal 잔액: 공식 엔드포인트", bal2.usd === 2.5 && bal2.source === "billing", JSON.stringify(bal2));
-      var bal3 = await RS.falBalance({ apiKey: "", fetchImpl: balFetch });
-      check("fal 잔액: 키 없으면 nokey", bal3.usd === null && bal3.reason === "nokey");
-      var bal4 = await RS.falBalance({ apiKey: "bad", fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve("{}"); } }); } });
-      check("fal 잔액: 401이면 바로 중단", bal4.usd === null && bal4.status === 401, JSON.stringify(bal4));
+      check("파이프라인: 올리기 → 제출 → 폴링", steps.join(",") === "upload,submit,poll", steps.join(","));
+      check("업로드: multipart 주소·Bearer", wsCalls[0].url === "https://api.wavespeed.ai/api/v3/media/upload/binary" &&
+        wsCalls[0].init.method === "POST" && wsCalls[0].init.headers.Authorization === "Bearer ws_secret_123" && wsCalls[0].init.body === "FORM",
+        wsCalls[0].url);
+      check("업로드: Content-Type 직접 지정 안 함(boundary)", !wsCalls[0].init.headers["Content-Type"], JSON.stringify(wsCalls[0].init.headers));
+      check("업로드: 사진 bytes·mime·파일명", uploadFile && uploadFile.n === 3 && uploadFile.mime === "image/jpeg" && /\.jpg$/.test(uploadFile.name),
+        JSON.stringify(uploadFile));
+      var submitCall = wsCalls.filter(function (c) { return c.url.indexOf("/gpt-image-2.5-flare/edit") >= 0; })[0];
+      check("제출: 주소·Bearer·JSON", submitCall && submitCall.init.method === "POST" &&
+        submitCall.init.headers.Authorization === "Bearer ws_secret_123" &&
+        submitCall.init.headers["Content-Type"] === "application/json", submitCall && submitCall.url);
+      var sb = JSON.parse(submitCall.init.body);
+      check("제출: images 에 올린 URL", sb.images[0] === "https://cdn.wavespeed.ai/in/c15.jpg" && sb.prompt === "p", JSON.stringify(sb.images));
+      check("제출: medium · 1k · base64 출력", sb.quality === "medium" && sb.resolution === "1k" && sb.enable_base64_output === true);
+      check("결과: processing 뒤 completed base64", wr.base64 === "QUJD" && wr.provider === "wavespeed" &&
+        wr.model === "openai/gpt-image-2.5-flare/edit" && wr.predictionId === "pred_1" && wr.attempts === 2,
+        JSON.stringify({ b: wr.base64, a: wr.attempts }));
+      check("결과 조회 주소", wsCalls.filter(function (c) { return c.url.indexOf("/predictions/") >= 0; })[0].url ===
+        "https://api.wavespeed.ai/api/v3/predictions/pred_1/result");
+
+      /* 이미지 URL 이 있으면 업로드는 건너뛴다 */
+      var skipCalls = [];
+      var skipFetch = function (url, init) {
+        skipCalls.push(url);
+        if (url.indexOf("/predictions/") >= 0) return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":{"status":"completed","outputs":["https://cdn.wavespeed.ai/o.png"]}}'); } });
+        return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":{"id":"pred_2"}}'); } });
+      };
+      var skipR = await RS.requestWaveSpeed({ apiKey: "k", prompt: "p", imageUrl: "https://cdn.wavespeed.ai/in/x.jpg", fetchImpl: skipFetch, intervalMs: 1, wait: noWait });
+      check("이미지 URL 이 있으면 업로드 생략", skipCalls.length === 2 && skipR.url === "https://cdn.wavespeed.ai/o.png" && skipR.uploadUrl === "https://cdn.wavespeed.ai/in/x.jpg",
+        skipCalls.join(" | "));
+
+      /* edit(): 어떤 id 든 WaveSpeedAI 로 */
+      var editR = await RS.edit({
+        modelId: "nope", apiKey: "k:s", prompt: "p", imageBase64: "QUJD", mime: "image/jpeg",
+        fetchImpl: wsFetch, formImpl: function () { return "FORM"; }, intervalMs: 1, wait: noWait
+      });
+      check("edit(): 어떤 id 든 WaveSpeedAI", editR.provider === "wavespeed" && editR.model === "openai/gpt-image-2.5-flare/edit", editR.model);
+
+      /* failed 상태는 오류 */
+      var failText = function () { return Promise.resolve('{"data":{"id":"pred_9","status":"failed","error":"content policy"}}'); };
+      var failErr = null;
+      try { await RS.pollResult({ apiKey: "k", id: "pred_9", fetchImpl: function () { return Promise.resolve({ ok: true, status: 200, text: failText }); }, intervalMs: 1, wait: noWait }); }
+      catch (e) { failErr = e; }
+      check("failed 상태는 오류", failErr && /끝내지 못했어/.test(failErr.message) && /failed/.test(failErr.message), failErr && failErr.message);
+
+      /* 429 는 계속 폴링 */
+      var rateN = 0;
+      var rateR = await RS.pollResult({
+        apiKey: "k", id: "pred_3", intervalMs: 1, wait: noWait,
+        fetchImpl: function () {
+          rateN++;
+          if (rateN === 1) return Promise.resolve({ ok: false, status: 429, text: function () { return Promise.resolve('{"message":"rate"}'); } });
+          return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"data":{"status":"completed","outputs":["QUJD"]}}'); } });
+        }
+      });
+      check("폴링 중 429 는 기다렸다 재시도", rateR.base64 === "QUJD" && rateN === 2, rateN);
+
+      /* 폴링 중 401 은 바로 오류 */
+      var poll401 = null;
+      try { await RS.pollResult({ apiKey: "k", id: "pred_4", intervalMs: 1, wait: noWait, fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"message":"Invalid API key"}'); } }); } }); }
+      catch (e) { poll401 = e; }
+      check("폴링 중 401 은 바로 오류", poll401 && poll401.status === 401 && /accesskey/.test(poll401.message), poll401 && poll401.message);
+
+      /* 제출 401 안내 */
+      var ws401 = null;
+      try {
+        await RS.requestWaveSpeed({
+          apiKey: "k", prompt: "p", imageUrl: "https://x/y.png", intervalMs: 1, wait: noWait,
+          fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve('{"message":"Invalid API key"}'); } }); }
+        });
+      } catch (e) { ws401 = e; }
+      check("제출 401 안내", ws401 && /wavespeed/.test(ws401.message) && ws401.status === 401, ws401 && ws401.message);
+
+      /* 키 없이는 거부 */
+      var noKeyWs = null;
+      try { await RS.requestWaveSpeed({ imageBase64: "QUJD", fetchImpl: wsFetch }); } catch (e) { noKeyWs = e; }
+      check("키 없이 WaveSpeedAI 거부", noKeyWs && /API 키/.test(noKeyWs.message), noKeyWs && noKeyWs.message);
+
+      /* 제출 연결 끊김 → 이력 확인 안내(자동 재시도 금지) */
+      var netWs = null;
+      try { await RS.requestWaveSpeed({ apiKey: "k", prompt: "p", imageUrl: "https://x/y.png", fetchImpl: function () { return Promise.reject(new Error("Failed to fetch")); } }); }
+      catch (e) { netWs = e; }
+      check("제출 끊김은 이력 확인 안내", netWs && /이미 만들어졌을 수/.test(netWs.message) && /history/.test(netWs.message), netWs && netWs.message);
+
+      /* 업로드 실패 안내 */
+      var upErr = null;
+      try { await RS.uploadImage({ apiKey: "k", imageBase64: "QUJD", mime: "image/jpeg", formImpl: function () { return "FORM"; }, fetchImpl: function () { return Promise.reject(new Error("blocked")); } }); }
+      catch (e) { upErr = e; }
+      check("업로드 실패 한국어 안내", upErr && /사진을 올리지 못했어/.test(upErr.message), upErr && upErr.message);
+
+      /* ---- WaveSpeedAI 잔액 조회 ---- */
+      var balCalls = [];
+      var bal1 = await RS.wavespeedBalance({
+        apiKey: "ws_secret_123",
+        fetchImpl: function (url, init) {
+          balCalls.push({ url: url, init: init });
+          return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('{"code":200,"message":"success","data":{"balance":0.94}}'); } });
+        }
+      });
+      check("잔액: /balance 조회", bal1.usd === 0.94 && bal1.source === "balance" &&
+        balCalls[0].url === "https://api.wavespeed.ai/api/v3/balance" && balCalls[0].init.headers.Authorization === "Bearer ws_secret_123",
+        JSON.stringify(bal1));
+      var bal2 = await RS.wavespeedBalance({ apiKey: "", fetchImpl: function () { throw new Error("안 불러야 해"); } });
+      check("잔액: 키 없으면 nokey", bal2.usd === null && bal2.reason === "nokey");
+      var bal3 = await RS.wavespeedBalance({ apiKey: "bad", fetchImpl: function () { return Promise.resolve({ ok: false, status: 401, text: function () { return Promise.resolve("{}"); } }); } });
+      check("잔액: 401 은 상태 알려 줌", bal3.usd === null && bal3.status === 401, JSON.stringify(bal3));
+      var bal4 = await RS.wavespeedBalance({ apiKey: "k", fetchImpl: function () { return Promise.reject(new Error("Failed to fetch")); } });
+      check("잔액: 네트워크 실패는 network", bal4.usd === null && bal4.reason === "network");
       globalThis.__asyncDone = true;
     } catch (e) {
       globalThis.__asyncErr = String(e && e.message ? e.message : e);
@@ -989,9 +1103,15 @@ JS_KEYS_TESTS = r"""
   check("정상 봉투 통과", K.parseEnvelope(JSON.stringify(good)).salt.length === 16);
 
   /* ---------- 평문 페이로드 ---------- */
-  var pl = K.buildPayload({ gemini: "g-key", fal: "f-key" }, "1.00");
-  check("페이로드는 키만·빈 키 제외", pl.v === 1 && pl.keys.gemini === "g-key" && pl.keys.fal === "f-key" && !("deepinfra" in pl.keys) && pl.falManualBalance === "1.00", JSON.stringify(pl));
-  check("키 이름은 Gemini·fal 두 개", K.KEY_NAMES.join(",") === "gemini,fal", K.KEY_NAMES.join(","));
+  var pl = K.buildPayload({ gemini: "g-key", wavespeed: "w-key", fal: "f-key", deepinfra: "d-key" }, "1.00");
+  check("페이로드는 Gemini·WaveSpeedAI 키만", pl.v === 1 && pl.keys.gemini === "g-key" && pl.keys.wavespeed === "w-key" &&
+    !("fal" in pl.keys) && !("deepinfra" in pl.keys) && !("falManualBalance" in pl), JSON.stringify(pl));
+  check("키 이름은 Gemini·WaveSpeedAI 두 개", K.KEY_NAMES.join(",") === "gemini,wavespeed", K.KEY_NAMES.join(","));
+  var legacyPl = K.normalizePayload({ v: 1, keys: { gemini: "g", fal: "f", deepinfra: "d" }, falManualBalance: "2.50" });
+  check("예전 fal·deepinfra 키는 무시하고 표시", legacyPl.keys.gemini === "g" && legacyPl.ignored.join(",") === "fal,deepinfra" &&
+    !("falManualBalance" in legacyPl), JSON.stringify(legacyPl));
+  var onlyLegacy = K.normalizePayload({ v: 1, keys: { fal: "f" } });
+  check("예전 키만 있어도 오류 없음", Object.keys(onlyLegacy.keys).length === 0 && onlyLegacy.ignored.join(",") === "fal", JSON.stringify(onlyLegacy));
   check("페이로드에 비밀번호 없음", JSON.stringify(pl).indexOf("password") < 0);
   var badPayload = false;
   try { K.normalizePayload({ v: 2, keys: { gemini: "x" } }); } catch (e) { badPayload = /버전/.test(e.message); }
@@ -1020,14 +1140,14 @@ JS_KEYS_TESTS = r"""
   for (var j = 0; j < 12; j++) iv[j] = 100 + j;
   var rndCalls = [];
   var rnd = function (n) { rndCalls.push(n); return new Uint8Array(n === 16 ? salt : iv); };
-  var payload = K.buildPayload({ gemini: "AIza-test-gemini-0000000000", fal: "fal_test_000000000000" }, "2.50");
+  var payload = K.buildPayload({ gemini: "AIza-test-gemini-0000000000", wavespeed: "ws-test-000000000000" });
   var env = null, json = "";
 
   K.encryptKeys({ password: "c15-label-2026", payload: payload, subtle: sub, randomBytes: rnd }).then(function (e) {
     env = e;
     json = K.toJson(e);
     check("암호화 봉투 형식", e.v === 1 && e.alg === K.ALG && K.b64decode(e.salt).length === 16 && K.b64decode(e.iv).length === 12 && K.b64decode(e.ct).length > 16, json.slice(0, 36));
-    check("암호문에 키 평문 없음", json.indexOf("AIza-test") < 0 && json.indexOf("fal_test") < 0);
+    check("암호문에 키 평문 없음", json.indexOf("AIza-test") < 0 && json.indexOf("ws-test") < 0);
     var keys = Object.keys(JSON.parse(json)).join(",");
     check("keys.enc.json 한 줄 5필드", json.indexOf("\n") < 0 && keys === "v,alg,salt,iv,ct", keys);
     return K.decryptKeys({ password: "c15-label-2026", text: json, subtle: sub });
@@ -1063,8 +1183,27 @@ JS_KEYS_TESTS = r"""
   }).then(function () {
     return K.decryptKeys({ password: "c15-label-2026", envelope: env, subtle: sub });
   }).then(function (p2) {
-    check("봉투 객체로도 복호화", p2.keys.fal === "fal_test_000000000000" && p2.falManualBalance === "2.50");
-    check("salt 16 · iv 12바이트 난수 요청", rndCalls.join(",") === "16,12", rndCalls.join(","));
+    check("봉투 객체로도 복호화", p2.keys.wavespeed === "ws-test-000000000000" && p2.keys.gemini === "AIza-test-gemini-0000000000" &&
+      !("fal" in p2.keys) && !("falManualBalance" in p2));
+
+    /* v1.1.4 이전 백업(fal·deepinfra 키)도 오류 없이 복호화되고, 버린 키만 알려 준다.
+       encryptKeys() 는 새 키만 남기므로, 옛 평문을 직접 암호화해 '옛 백업'을 만든다. */
+    var oldPlain = K.utf8Encode(JSON.stringify({ v: 1, keys: { gemini: "AIza-old", fal: "fal_old_key", deepinfra: "di_old" }, falManualBalance: "2.50" }));
+    return sub.importKey("raw", K.utf8Encode("c15-label-2026"), "PBKDF2", false, ["deriveBits"]).then(function (base) {
+      return sub.deriveBits({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, base, 256);
+    }).then(function (bits) {
+      return sub.importKey("raw", new Uint8Array(bits), { name: "AES-GCM" }, false, ["encrypt"]);
+    }).then(function (key) {
+      return sub.encrypt({ name: "AES-GCM", iv: iv }, key, oldPlain);
+    }).then(function (ct) {
+      return K.decryptKeys({ password: "c15-label-2026", envelope: {
+        v: 1, alg: K.ALG, salt: K.b64encode(salt), iv: K.b64encode(iv), ct: K.b64encode(new Uint8Array(ct))
+      }, subtle: sub });
+    }).then(function (oldP) {
+      check("예전 fal 백업도 복호화(키는 무시)", oldP.keys.gemini === "AIza-old" && !("fal" in oldP.keys) &&
+        (oldP.ignored || []).join(",") === "fal,deepinfra" && !("falManualBalance" in oldP), JSON.stringify(oldP));
+      check("salt 16 · iv 12바이트 난수 요청", rndCalls.join(",") === "16,12", rndCalls.join(","));
+    });
   }).then(function () {
     globalThis.__keysDone = true;
   }).catch(function (e) {
@@ -1310,18 +1449,22 @@ def file_checks(results):
     # 유료 AI 이미지 복원
     results.append(("AI 복원 3번째 모드", 'data-aimode="restore"' in html and 'id="ai-restore-panel"' in html, ""))
     results.append(("복원 모델 드롭다운 없이 GPT Image 2.5 고정", 'id="ai-restore-model"' not in html and
-                    'const RESTORE_MODEL_ID = "gpt25m"' in html and "const m = restoreModel();" in html and
+                    'const RESTORE_MODEL_ID = "ws25m"' in html and "const m = restoreModel();" in html and
                     not re.search(r'value="(klein9b|qwen|flux2pro)"', html), ""))
     results.append(("복원 키 설정은 details 한 줄(단가 포함)", 'id="ai-paid-keys"' in html and
-                    "<summary>fal.ai API 키 설정 (유료 · GPT Image 2.5 · 약 32원/장)</summary>" in html, ""))
+                    "<summary>WaveSpeedAI API 키 설정 (가입 시 $1 무료 · GPT Image 2.5 · 약 57원/장)</summary>" in html and "충전 크레딧 만료 없음" in html, ""))
     results.append(("모델 설명 카드·단가 확인일 제거", "model-card" not in html and 'id="ai-restore-model-info"' not in html and
                     'id="ai-restore-cost"' not in html and "단가 확인(2026-12-13)" not in html, ""))
-    results.append(("DeepInfra 키 입력칸 제거", 'id="di-key-input"' not in html and "DeepInfra" not in html and "deepinfra" not in html, ""))
+    results.append(("DeepInfra·fal 키 입력칸 제거", 'id="di-key-input"' not in html and "DeepInfra" not in html and
+                    "deepinfra" not in html and 'id="fal-key-input"' not in html, ""))
     results.append(("유료 키 필요 안내", "유료 API 키 설정 필요" in html, ""))
-    results.append(("fal 키만 localStorage", "c15_fal_key" in html and "c15_deepinfra_key" not in html, ""))
-    results.append(("fal 잔액 표시·충전 링크", 'id="ai-fal-balance-text"' in html and "fal.ai/dashboard/billing" in html, ""))
-    results.append(("fal 잔액은 키 설정 안에", 'id="ai-fal-balance-block"' in html and "falBlock.hidden" not in html, ""))
-    results.append(("fal 잔액 수동 입력", 'id="ai-fal-baseline"' in html and "c15_fal_baseline_usd" in html, ""))
+    results.append(("WaveSpeedAI 키만 localStorage", 'id="ws-key-input"' in html and "c15_wavespeed_key" in html and
+                    "c15_fal_key" not in html and "c15_deepinfra_key" not in html, ""))
+    results.append(("WaveSpeedAI 잔액 표시·충전 링크", 'id="ai-ws-balance-text"' in html and "wavespeed.ai/top-up" in html and
+                    "wavespeed.ai/accesskey" in html, ""))
+    results.append(("잔액은 키 설정 안에", 'id="ai-ws-balance-block"' in html, ""))
+    results.append(("잔액 수동 입력 대신 공식 잔액 API", 'id="ai-fal-baseline"' not in html and
+                    "c15_fal_baseline_usd" not in html and "RESTORE.wavespeedBalance" in html, ""))
     results.append(("이 기기 사용 횟수 표시", 'id="ai-restore-usage"' in html and "이 기기 유료 복원 <b>" in html, ""))
     results.append(("복원 실행 전 확인창", "유료 AI 복원을 실행할까" in html, ""))
     results.append(("무료 Gemini 힌트 덧붙이기", 'id="ai-restore-hint"' in html, ""))
@@ -1329,8 +1472,11 @@ def file_checks(results):
                     not re.search(r"\bsk-[A-Za-z0-9]{16,}", html) and
                     not re.search(r"Bearer\s+[A-Za-z0-9_\-]{20,}", restore_js) and
                     not re.search(r"\bsk-[A-Za-z0-9]{16,}", restore_js), ""))
-    results.append(("복원 모델 단가·특성 데이터", "gpt-image-2.5/flare/edit" in restore_js and
+    results.append(("복원 모델 단가·특성 데이터", "openai/gpt-image-2.5-flare/edit" in restore_js and
+                    "api.wavespeed.ai" in restore_js and "fal.run" not in restore_js and
                     "api.deepinfra.com" not in restore_js and 'provider: "deepinfra"' not in restore_js, ""))
+    results.append(("복원은 업로드→제출→폴링", "media/upload/binary" in restore_js and "predictions/" in restore_js and
+                    "enable_base64_output" in restore_js, ""))
 
     # 이진화 임계값 슬라이더
     results.append(("이진화 함수(scan.js)", "function binarizeThreshold" in scan_js and "binarizeThreshold" in scan_js.split("root.C15Scan")[-1], ""))
@@ -1364,6 +1510,8 @@ def file_checks(results):
     results.append(("키 암호화 모듈(keys.js)", "C15Keys" in keys_js and "ITERATIONS = 600000" in keys_js and
                     "PBKDF2" in keys_js and "AES-GCM" in keys_js, ""))
     results.append(("키 백업 파일 형식(alg 문자열)", '"PBKDF2-SHA256-600000/AES-256-GCM"' in keys_js, ""))
+    results.append(("키 이름 Gemini·WaveSpeedAI", 'KEY_NAMES = ["gemini", "wavespeed"]' in keys_js and "wavespeed: WSKEY" in html and "fal: FALKEY" not in html, ""))
+    results.append(("예전 fal·deepinfra 키 무시", "LEGACY_KEY_NAMES" in keys_js and "ignored" in keys_js, ""))
     results.append(("script 로드 keys.js", "./keys.js?v=" in html and "./keys.js?v=" in pre, ""))
     results.append(("키 백업 UI", 'id="ai-keys-backup"' in html and 'id="keys-backup-download"' in html and
                     'id="keys-backup-copy"' in html, ""))

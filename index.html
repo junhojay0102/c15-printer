@@ -620,27 +620,23 @@
 
         <div id="ai-restore-panel" hidden>
           <details id="ai-paid-keys" class="key-panel">
-            <summary>fal.ai API 키 설정 (유료 · GPT Image 2.5 · 약 32원/장)</summary>
+            <summary>WaveSpeedAI API 키 설정 (가입 시 $1 무료 · GPT Image 2.5 · 약 57원/장)</summary>
             <div class="key-body">
-              <div id="fal-key-status" class="key-status">fal.ai: 아직 키 없음</div>
+              <div id="ws-key-status" class="key-status">WaveSpeedAI: 아직 키 없음</div>
               <div class="input-row">
-                <input id="fal-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="fal.ai API 키">
-                <button id="fal-key-save" class="btn" type="button">저장</button>
-                <button id="fal-key-delete" class="btn" type="button" hidden>삭제</button>
+                <input id="ws-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="WaveSpeedAI API 키">
+                <button id="ws-key-save" class="btn" type="button">저장</button>
+                <button id="ws-key-delete" class="btn" type="button" hidden>삭제</button>
               </div>
               <div class="key-status">
-                fal.ai: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.ai/dashboard/keys</a> (최소 $1 충전) · 잔액 <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a><br>
+                WaveSpeedAI: <a href="https://wavespeed.ai/accesskey" target="_blank" rel="noopener">wavespeed.ai/accesskey</a> (가입하면 $1 무료 · 충전 크레딧 만료 없음) · 잔액·충전 <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener">wavespeed.ai/top-up</a><br>
                 키는 <b>이 브라우저(localStorage)에만</b> 저장되고 앱 파일·서버에는 들어가지 않아.
               </div>
-              <div id="ai-fal-balance-block">
+              <div id="ai-ws-balance-block">
                 <div class="balance-row">
-                  <span id="ai-fal-balance-text">fal.ai 잔액: 확인 전</span>
-                  <button id="ai-fal-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
-                  <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
-                </div>
-                <div class="input-row" style="margin-top:8px">
-                  <input id="ai-fal-baseline" type="number" step="0.01" min="0" inputmode="decimal" placeholder="지금 잔액 직접 입력 ($, 선택 · 예: 1.00)">
-                  <button id="ai-fal-baseline-save" class="btn" type="button">저장</button>
+                  <span id="ai-ws-balance-text">WaveSpeedAI 잔액: 확인 전</span>
+                  <button id="ai-ws-balance-refresh" class="btn btn-mini" type="button">잔액 확인</button>
+                  <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener" class="btn btn-mini">충전 페이지</a>
                 </div>
               </div>
             </div>
@@ -904,7 +900,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.4</span>
+      <span class="ver-text" id="app-version">v1.1.5</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -914,20 +910,20 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.4"></script>
-<script src="./qr.js?v=1.1.4"></script>
-<script src="./scan.js?v=1.1.4"></script>
-<script src="./erase.js?v=1.1.4"></script>
-<script src="./restore.js?v=1.1.4"></script>
-<script src="./gemini.js?v=1.1.4"></script>
-<script src="./words.js?v=1.1.4"></script>
-<script src="./history.js?v=1.1.4"></script>
-<script src="./math.js?v=1.1.4"></script>
-<script src="./graph.js?v=1.1.4"></script>
-<script src="./keys.js?v=1.1.4"></script>
+<script src="./protocol.js?v=1.1.5"></script>
+<script src="./qr.js?v=1.1.5"></script>
+<script src="./scan.js?v=1.1.5"></script>
+<script src="./erase.js?v=1.1.5"></script>
+<script src="./restore.js?v=1.1.5"></script>
+<script src="./gemini.js?v=1.1.5"></script>
+<script src="./words.js?v=1.1.5"></script>
+<script src="./history.js?v=1.1.5"></script>
+<script src="./math.js?v=1.1.5"></script>
+<script src="./graph.js?v=1.1.5"></script>
+<script src="./keys.js?v=1.1.5"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.4";
+  const APP_VERSION = "1.1.5";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -2303,24 +2299,21 @@ compose : 구성하다"></textarea>
     }
   });
 
-  /* ==================== 유료 AI 이미지 복원 (fal.ai · GPT Image 2.5) ==================== */
-  const FALKEY = "c15_fal_key";
-  /* 유료 복원 모드는 GPT Image 2.5(fal.ai) 하나로 고정. 드롭다운 없이 바로 실행한다. */
-  const RESTORE_MODEL_ID = "gpt25m";
+  /* ==================== 유료 AI 이미지 복원 (WaveSpeedAI · GPT Image 2.5 Flare Edit) ==================== */
+  const WSKEY = "c15_wavespeed_key";
+  /* 유료 복원 모드는 GPT Image 2.5(WaveSpeedAI) 하나로 고정. 드롭다운 없이 바로 실행한다. */
+  const RESTORE_MODEL_ID = "ws25m";
   const restoreModel = () => RESTORE.modelById(RESTORE_MODEL_ID);
-  const FAL_BASE_USD = "c15_fal_baseline_usd";
-  const FAL_BASE_TS = "c15_fal_baseline_ts";
-  const FAL_BASE_COUNT = "c15_fal_baseline_count";
 
-  const falKey = () => String(loadPref(FALKEY, "") || "").trim();
+  const wsKey = () => String(loadPref(WSKEY, "") || "").trim();
 
   function refreshPaidKeyStatus() {
-    const fal = falKey();
-    $("#fal-key-status").textContent = fal
-      ? `fal.ai: 저장됨 · 끝 4자리 ${fal.slice(-4)} · 이 기기에만`
-      : "fal.ai: 아직 키 없음 (최소 $1 충전)";
-    $("#fal-key-save").textContent = fal ? "키 바꾸기" : "저장";
-    $("#fal-key-delete").hidden = !fal;
+    const key = wsKey();
+    $("#ws-key-status").textContent = key
+      ? `WaveSpeedAI: 저장됨 · 끝 4자리 ${key.slice(-4)} · 이 기기에만`
+      : "WaveSpeedAI: 아직 키 없음 (가입하면 $1 무료)";
+    $("#ws-key-save").textContent = key ? "키 바꾸기" : "저장";
+    $("#ws-key-delete").hidden = !key;
   }
 
   function bindPaidKey(prefix, key) {
@@ -2335,7 +2328,7 @@ compose : 구성하다"></textarea>
       refreshPaidKeyStatus();
       updateUsageText();
       setRestoreStatus("키를 이 브라우저에만 저장했어. 이제 복원을 실행해 봐.", "ok");
-      if (prefix === "fal") refreshFalBalance();
+      if (prefix === "ws") refreshWsBalance();
     });
     $("#" + prefix + "-key-delete").addEventListener("click", () => {
       delPref(key);
@@ -2343,10 +2336,10 @@ compose : 구성하다"></textarea>
       refreshPaidKeyStatus();
       updateUsageText();
       setRestoreStatus("저장한 키를 지웠어.");
-      if (prefix === "fal") refreshFalBalance();
+      if (prefix === "ws") refreshWsBalance();
     });
   }
-  bindPaidKey("fal", FALKEY);
+  bindPaidKey("ws", WSKEY);
 
   function setRestoreStatus(text, kind) {
     const el = $("#ai-restore-status");
@@ -2354,85 +2347,52 @@ compose : 구성하다"></textarea>
     el.className = "gen-status show" + (kind ? " " + kind : "");
   }
 
-  /* 잔액·사용량 한 줄 (요금은 모델 단가가 아니라 fal.ai 대시보드 기준으로 확인) */  /* fal.ai 잔액 */
-  let falBalanceDone = false;
+  /* 잔액·사용량 한 줄 (WaveSpeedAI 공식 잔액 API: GET /api/v3/balance) */
+  let wsBalanceDone = false;
 
-  async function refreshFalBalance(opts) {
-    const o = opts || {};
-    const el = $("#ai-fal-balance-text");
-    const key = falKey();
+  async function refreshWsBalance(opts) {
+    const el = $("#ai-ws-balance-text");
+    const key = wsKey();
     if (!key) {
-      el.textContent = "fal.ai 잔액: 키를 저장하면 확인할 수 있어 (아니면 fal.ai/dashboard/billing)";
+      el.textContent = "WaveSpeedAI 잔액: 키를 저장하면 확인할 수 있어 (아니면 wavespeed.ai/top-up)";
       updateUsageText();
       return;
     }
-    el.textContent = "fal.ai 잔액 확인 중…";
+    el.textContent = "WaveSpeedAI 잔액 확인 중…";
     let r;
     try {
-      r = await RESTORE.falBalance({ apiKey: key, fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null) });
+      r = await RESTORE.wavespeedBalance({ apiKey: key, fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null) });
     } catch (e) {
       r = { usd: null, reason: "network" };
     }
-    falBalanceDone = true;
+    wsBalanceDone = true;
     if (r && r.usd != null) {
       const usd = Number(r.usd);
-      savePref("c15_fal_last_usd", usd);
-      savePref("c15_fal_last_ts", Date.now());
-      el.innerHTML = `fal.ai 남은 잔액 <b>$${usd.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(usd)}장</b> 남음 <span style="opacity:.7">(잔액 ÷ $0.022)</span>`;
+      savePref("c15_ws_last_usd", usd);
+      savePref("c15_ws_last_ts", Date.now());
+      el.innerHTML = `WaveSpeedAI 남은 잔액 <b>$${usd.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(usd)}장</b> 남음 <span style="opacity:.7">(장당 $${RESTORE.WS_USD_PER_IMAGE})</span>`;
     } else {
       const why = r && r.status === 401 ? "키가 맞지 않아"
-        : r && r.status === 403 ? "이 키에 결제·잔액 권한이 없어"
         : r && r.reason === "network" ? "네트워크·CORS로 막혔어"
         : "잔액 조회 API를 쓸 수 없어";
-      el.innerHTML = `fal.ai 잔액 자동 조회 불가(${why}) · <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai/dashboard/billing</a>에서 확인하고 아래에 직접 넣어 줘`;
+      el.innerHTML = `WaveSpeedAI 잔액 자동 조회 불가(${why}) · <a href="https://wavespeed.ai/top-up" target="_blank" rel="noopener">wavespeed.ai/top-up</a>에서 확인해 줘`;
     }
     updateUsageText();
-    if (!o.silent) updateUsageText();
   }
 
   function updateUsageText() {
     const el = $("#ai-restore-usage");
     if (!el) return;
     const u = RESTORE.loadUsage(storage);
-    const parts = [`이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`];
-    const rawBase = loadPref(FAL_BASE_USD, "");
-    const baseUsd = Number(rawBase);
-    if (rawBase !== "" && isFinite(baseUsd) && baseUsd >= 0) {
-      const baseCount = Number(loadPref(FAL_BASE_COUNT, "0")) || 0;
-      const spent = Math.max(0, u.falCount - baseCount) * RESTORE.FAL_USD_PER_IMAGE;
-      const remain = Math.max(0, baseUsd - spent);
-      parts.push(`남은 약 <b>$${remain.toFixed(2)}</b> · 약 <b>${RESTORE.imagesLeft(remain)}장</b>`);
-    }
-    el.innerHTML = parts.join(" · ");
+    el.innerHTML = `이 기기 유료 복원 <b>${u.count}회</b> · 누적 추정 <b>${u.krw}원</b>`;
   }
 
-  $("#ai-fal-baseline-save").addEventListener("click", () => {
-    const raw = $("#ai-fal-baseline").value.trim();
-    if (!raw) {
-      delPref(FAL_BASE_USD);
-      delPref(FAL_BASE_TS);
-      delPref(FAL_BASE_COUNT);
-      updateUsageText();
-      return;
-    }
-    const usd = Number(raw);
-    if (!isFinite(usd) || usd < 0) {
-      setRestoreStatus("잔액은 0 이상 숫자($)로 넣어 줘.", "err");
-      return;
-    }
-    savePref(FAL_BASE_USD, usd);
-    savePref(FAL_BASE_TS, Date.now());
-    savePref(FAL_BASE_COUNT, RESTORE.loadUsage(storage).falCount);
-    $("#ai-fal-baseline").value = "";
-    updateUsageText();
-  });
-
-  $("#ai-fal-balance-refresh").addEventListener("click", () => refreshFalBalance());
+  $("#ai-ws-balance-refresh").addEventListener("click", () => refreshWsBalance());
 
   /* ==================== API 키 암호화 백업·불러오기 (v1.1.3~) ==================== */
   const KEYS = window.C15Keys;
-  const KEY_STORE = { gemini: GKEY, fal: FALKEY };
-  const KEY_LABEL = { gemini: "Gemini", fal: "fal.ai" };
+  const KEY_STORE = { gemini: GKEY, wavespeed: WSKEY };
+  const KEY_LABEL = { gemini: "Gemini", wavespeed: "WaveSpeedAI" };
   let repoBackupText = "";
 
   function setKeysStatus(text, kind) {
@@ -2443,11 +2403,11 @@ compose : 구성하다"></textarea>
   }
 
   function currentKeys() {
-    return { gemini: geminiKey(), fal: falKey() };
+    return { gemini: geminiKey(), wavespeed: wsKey() };
   }
 
   function storedKeys(keys) {
-    return ["gemini", "fal"].filter((n) => keys && keys[n]);
+    return ["gemini", "wavespeed"].filter((n) => keys && keys[n]);
   }
 
   /* 저장소 루트의 keys.enc.json 을 조용히 확인한다. 404 는 정상(파일 없음). */
@@ -2495,33 +2455,26 @@ compose : 구성하다"></textarea>
       changed.map((n) => KEY_LABEL[n]).join(" · ") + "\n(되돌리려면 지금 키를 먼저 백업해 둬)"
     )) {
       setKeysStatus("불러오기를 취소했어. 이 기기에 있던 키는 그대로야.");
-      return { cancelled: true, applied: 0, balance: false };
+      return { cancelled: true, applied: 0, ignored: [] };
     }
     let applied = 0;
     names.forEach((n) => { savePref(KEY_STORE[n], keys[n]); applied++; });
-    let balance = false;
-    if (payload.falManualBalance != null && String(payload.falManualBalance).trim() !== "") {
-      const usd = Number(payload.falManualBalance);
-      if (isFinite(usd) && usd >= 0) {
-        savePref(FAL_BASE_USD, usd);
-        savePref(FAL_BASE_TS, Date.now());
-        savePref(FAL_BASE_COUNT, RESTORE.loadUsage(storage).falCount);
-        balance = true;
-      }
-    }
     refreshKeyStatus();
     refreshPaidKeyStatus();
     updateUsageText();
-    if (falKey()) refreshFalBalance({ silent: true });
-    return { cancelled: false, applied: applied, balance: balance };
+    if (wsKey()) refreshWsBalance({ silent: true });
+    return { cancelled: false, applied: applied, ignored: payload.ignored || [] };
   }
 
   function reportImport(payload, source) {
     const r = applyImportedKeys(payload);
     if (r.cancelled) return;
     const names = storedKeys(payload.keys).map((n) => KEY_LABEL[n]).join(" · ");
-    const extra = r.balance ? " + fal 잔액 기준" : "";
-    setKeysStatus(`🔓 ${source}에서 ${names || "키"} ${r.applied}개${extra}를 불러왔어. 이 브라우저(localStorage)에만 저장돼.`, "ok");
+    const old = (r.ignored && r.ignored.length) ? ` (예전 ${r.ignored.join("·")} 키는 이제 안 써서 버렸어)` : "";
+    const msg = names
+      ? `🔓 ${source}에서 ${names} ${r.applied}개를 불러왔어. 이 브라우저(localStorage)에만 저장돼.`
+      : `🔓 ${source}의 백업을 열었는데 지금 쓰는 키(Gemini·WaveSpeedAI)는 없어.`;
+    setKeysStatus(msg + old, names ? "ok" : "");
   }
 
   /* 다운로드·복사 버튼이 같이 쓰는 암호화 */
@@ -2545,7 +2498,7 @@ compose : 구성하다"></textarea>
       setKeysStatus("이 기기에 저장된 키가 없어. 먼저 위 칸에서 키를 저장해 줘.", "err");
       return null;
     }
-    const payload = KEYS.buildPayload(keys, loadPref(FAL_BASE_USD, ""));
+    const payload = KEYS.buildPayload(keys);
     try {
       const env = await KEYS.encryptKeys({ password: pw, payload: payload });
       return { text: KEYS.toJson(env), count: names.length, weak: chk.weak };
@@ -2691,10 +2644,10 @@ compose : 구성하다"></textarea>
     if (!restore) return;
     refreshPaidKeyStatus();
     updateUsageText();
-    if (!falKey()) {
-      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
-    } else if (!falBalanceDone && falKey()) {
-      refreshFalBalance({ silent: true });
+    if (!wsKey()) {
+      setRestoreStatus("유료 API 키 설정 필요 (WaveSpeedAI · 가입하면 $1 무료). 위 설정을 열고 키를 저장해 줘. 이 모드만 유료고, 기본은 무료 Gemini야.", "err");
+    } else if (!wsBalanceDone && wsKey()) {
+      refreshWsBalance({ silent: true });
     }
   }
 
@@ -2703,10 +2656,10 @@ compose : 구성하다"></textarea>
   btnRestore.addEventListener("click", async () => {
     if (btnRestore.disabled) return;
     const m = restoreModel();
-    const key = falKey();
+    const key = wsKey();
     if (!key) {
       $("#ai-paid-keys").open = true;
-      setRestoreStatus("유료 API 키 설정 필요 (fal.ai $1 충전). 위 'fal.ai API 키 설정'을 열고 키를 저장해 줘.", "err");
+      setRestoreStatus("유료 API 키 설정 필요 (WaveSpeedAI · 가입하면 $1 무료). 위 'WaveSpeedAI API 키 설정'을 열고 키를 저장해 줘.", "err");
       return;
     }
     if (!aiEditor.hasPhoto()) {
@@ -2718,12 +2671,12 @@ compose : 구성하다"></textarea>
       setRestoreStatus("보낼 사진이 아직 없어. 사진을 다시 올려 줘.", "err");
       return;
     }
-    if (!window.confirm(`유료 AI 복원을 실행할까?\n\n${m.label}\n1장당 약 ${m.krw}원이 청구되고 10~40초 걸려.`)) return;
+    if (!window.confirm(`유료 AI 복원을 실행할까?\n\n${m.label}\n1장당 약 ${m.krw}원이 청구되고 보통 20~90초 걸려.`)) return;
 
     btnRestore.disabled = true;
     const old = btnRestore.textContent;
     btnRestore.textContent = "AI가 필기를 지우는 중…";
-    setRestoreStatus(`${m.short}로 복원하는 중… (10~40초)`);
+    setRestoreStatus(`${m.short}로 복원하는 중… (사진 올리는 중)`);
     const t0 = Date.now();
     try {
       const r = await RESTORE.edit({
@@ -2734,6 +2687,11 @@ compose : 구성하다"></textarea>
         mime: payload.mime,
         width: payload.width,
         height: payload.height,
+        onStep: (step) => {
+          if (step === "upload") setRestoreStatus(`${m.short}로 복원하는 중… (사진 올리는 중)`);
+          else if (step === "submit") setRestoreStatus(`${m.short}로 복원하는 중… (작업 시작)`);
+          else if (step === "poll") setRestoreStatus(`${m.short}가 필기를 지우는 중… (보통 20~90초)`);
+        },
         fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
       });
       let out = r;
@@ -2750,7 +2708,7 @@ compose : 구성하다"></textarea>
       const secs = Math.round((Date.now() - t0) / 1000);
       setRestoreStatus(`복원 완료 · ${m.short} · ${secs}초 · 이 기기 누적 ${u.count}회/${u.krw}원. 필요하면 아래 지우개로 더 다듬어.`, "ok");
       updateUsageText();
-      refreshFalBalance({ silent: true });
+      refreshWsBalance({ silent: true });
     } catch (e) {
       setRestoreStatus(e && e.message ? e.message : String(e), "err");
     } finally {

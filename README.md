@@ -48,7 +48,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
   - **모델 자동 폴백**: 404(모델 없음)·429(한도)·400/403 의 `no longer available`·`deprecated`·`permission` 등이면
     `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.6-flash` → `gemini-flash-latest` 순서로 자동 재시도.
     3.x 에서 deprecated 인 `temperature`·`topP`·`topK`·`thinkingConfig`(thinking_budget)는 보내지 않는다.
-  - **🔐 키 백업·불러오기(`keys.enc.json`)**: 저장된 Gemini·fal.ai 키(+ fal 잔액 기준)를
+  - **🔐 키 백업·불러오기(`keys.enc.json`)**: 저장된 Gemini·WaveSpeedAI 키를
     비밀번호(10자 이상)로 암호화해 한 파일로 내려받거나 클립보드로 복사한다.
     암호는 **PBKDF2-HMAC-SHA256 600,000회 + salt 16B → AES-256-GCM + iv 12B** (순수 Web Crypto, 외부 라이브러리 없음).
     파일 형식은 `{"v":1,"alg":"PBKDF2-SHA256-600000/AES-256-GCM","salt":"…","iv":"…","ct":"…"}` 한 줄 JSON.
@@ -61,23 +61,34 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
 - **AI 이미지 복원 (도형·복잡한 수식용 · 유료 선택)**: 세 번째 모드에서만 유료 모델을 쓴다.
   현재 회전·자르기된 사진을 보내 손글씨·보조선·채점 표시만 지우고 인쇄된 문제·수식·도형은 그대로 흰 배경에 복원한 뒤
   384px 흑백 라벨로 바꾼다. 원하면 무료 Gemini 힌트를 아래에 덧붙일 수 있다.
-  무료 Gemini 섹션과 같은 양식으로 **`fal.ai API 키 설정 (유료 · GPT Image 2.5 · 약 32원/장)` 접이식 + 실행 버튼 + 사용량 한 줄**만 두고,
-  모델 드롭다운과 장단점 카드는 없앴다(모델은 `gpt25m` 고정).
+  무료 Gemini 섹션과 같은 양식으로 **`WaveSpeedAI API 키 설정 (가입 시 $1 무료 · GPT Image 2.5 · 약 57원/장)` 접이식 + 실행 버튼 + 사용량 한 줄**만 두고,
+  모델 드롭다운과 장단점 카드는 없앴다(모델은 `ws25m` 고정).
 
   | 모델 | 제공자·결제 | 1장당 예상 | 장점 | 단점 |
   | --- | --- | --- | --- | --- |
-  | GPT Image 2.5 Medium (`openai/gpt-image-2.5/flare/edit`) | fal.ai · 선불 $1~ | 32원 | 복잡한 필기 제거 지시·한글 보존 최고 | 선불 충전, 크레딧 1년 만료 |
+  | GPT Image 2.5 Medium (`openai/gpt-image-2.5-flare/edit`) | WaveSpeedAI · 가입 $1 무료 · 만료 없음 | 57원 | 복잡한 필기 제거 지시·한글 보존 좋음 | 무료 $1(약 25장)을 쓰면 충전 필요 |
 
-  - **v1.1.4부터 유료 복원은 GPT Image 2.5 하나만 남겼다.** (DeepInfra FLUX.2 Klein 9B·Qwen Image Edit·FLUX.2 Pro 3종과
-    DeepInfra 키 입력칸을 UI·모델 목록·키 백업에서 모두 제거) 심한 낙서·보조선이 있는 문제 한두 장에 쓰는 용도다.
-  - 1장당 예상은 fal.ai 단가(2026-12-13 확인 · `$0.0132` + 참조 `$0.008`)에 **환율 1,325원/$ · 부가세 10%**를 더한 추정치다.
+  - **v1.1.5부터 유료 복원은 fal.ai 대신 WaveSpeedAI 로 보낸다.** (v1.1.4에서 DeepInfra·Qwen·FLUX.2 Pro 모델과
+    DeepInfra 키 입력칸을 이미 걷어냈다) 심한 낙서·보조선이 있는 문제 한두 장에 쓰는 용도다.
+  - 1장당 예상은 WaveSpeedAI 공식 단가(모델 페이지 확인 · medium · 1k · 참조 1장 `$0.039`)에
+    **환율 1,325원/$ · 부가세 10%**를 더한 추정치다(약 57원).
   - 키가 없으면 실행 대신 **"유료 API 키 설정 필요"** 안내만 띄우고 호출하지 않는다. 실행 전 금액 확인창이 뜬다.
-  - 키는 fal.ai(`c15_fal_key`) 하나만 **localStorage 에만** 저장
-  - fal.ai 는 `POST https://fal.run/openai/gpt-image-2.5/flare/edit`
-    (JSON: `image_urls` data URI · `quality:medium` · `image_size:auto` · `sync_mode:true`)
-  - **fal.ai 잔액**: `GET https://api.fal.ai/v1/account/billing?expand=credits` 로 조회하고,
-    권한이 없으면 `GET https://rest.alpha.fal.ai/billing/user_balance` 를 한 번 더 시도한다. 둘 다 안 되면
-    지어내지 않고 `fal.ai/dashboard/billing` 링크 + 이 기기 사용 횟수/누적 추정액 + 직접 잔액($) 입력으로 남은 장수를 계산한다.
+  - 키는 WaveSpeedAI(`c15_wavespeed_key`) 하나만 **localStorage 에만** 저장
+  - WaveSpeedAI 는 **비동기 작업**이다:
+    1. `POST https://api.wavespeed.ai/api/v3/media/upload/binary` (multipart `file`, `Authorization: Bearer …`)
+       → `data.download_url` — GPT Image 의 `images` 는 **이미지 URL 만** 받아서 사진을 먼저 올린다(올린 파일은 7일 뒤 삭제).
+    2. `POST https://api.wavespeed.ai/api/v3/openai/gpt-image-2.5-flare/edit`
+       (JSON: `prompt` · `images:[download_url]` · `quality:medium` · `resolution:1k` · `output_format:png` · `enable_base64_output:true`)
+       → `data.id`
+    3. `GET https://api.wavespeed.ai/api/v3/predictions/{id}/result` 를 **2초 간격**(최대 3분)으로 폴링. `data.status` 가
+       `completed` 면 `data.outputs[0]` 이 base64(또는 URL)이고, `failed`/`cancelled`/`timeout`/`deleted` 는 실패다.
+       429·5xx·끊김은 폴링을 이어 가고, 제출 요청은 **자동 재시도하지 않는다**(작업이 이미 만들어졌을 수 있어 두 번 청구될 수 있음).
+  - **WaveSpeedAI 잔액**: 공식 `GET https://api.wavespeed.ai/api/v3/balance` → `data.balance`(USD)를 읽어
+    남은 금액과 약 몇 장인지 보여 준다. 키가 틀리거나 조회가 막히면 지어내지 않고 `wavespeed.ai/top-up` 링크와
+    이 기기 사용 횟수·누적 추정액만 보여 준다.
+  - 키 발급 `https://wavespeed.ai/accesskey` · 충전 `https://wavespeed.ai/top-up` · 이력 `https://wavespeed.ai/history`
+  - 브라우저 직접 호출: 두 주소 모두 `access-control-allow-origin: *` (확인함). 커스텀 헤더는
+    `Authorization: Bearer …` 와 `Content-Type: application/json` 만 쓴다(사진 업로드는 FormData 가 boundary 를 정하게 둔다).
 - **이미지**: 사진·캡처를 회전·자르기·보정(문서/디더링/필기 지우기)하고 같은 지우개로 지워 384px 흑백으로 인쇄.
   보정 영역의 **이진화 임계값 슬라이더(60~220)** 로 흑백을 실시간으로 조절할 수 있다.
 - **직접 쓰기**: 제목·본문을 384px 폭에 자동 줄바꿈 + 이진화, 같은 탭 안에서 **QR 코드 라벨**·**영단어 라벨** 모드
@@ -98,7 +109,7 @@ GitHub Pages에서 standalone PWA로 설치해 쓸 수 있습니다.
   이름이 `MXW01` 인 기기가 **딱 1대**면 시스템 선택 팝업 없이 바로 `gatt.connect()` 를 시도한다.
   0대·2대 이상이거나 연결에 실패하면 기존 선택 팝업으로 자연스럽게 넘어간다(`기기 선택` 버튼으로 직접 고를 수도 있다).
   안드로이드 앱(`c15-printer-android`)은 네이티브 스캔 결과에 MXW01 이 1대면 같은 방식으로 선택 다이얼로그를 건너뛴다.
-- **버전 · 진단 코드**: 화면 맨 아래에 `v1.1.4` 과 `엔진 v1.0.2` 가 보이고, 옆의 **진단 코드 복사**를 누르면
+- **버전 · 진단 코드**: 화면 맨 아래에 `v1.1.5` 과 `엔진 v1.0.2` 가 보이고, 옆의 **진단 코드 복사**를 누르면
   앱 버전·프로토콜·기기명·GATT 서비스/특성·마지막 인쇄 결과·프린터 응답 hex(최근 5건)·에러가
   `C15D1.<base64url>` 한 줄로 복사됨 (큰 로그창은 없음). 받은 코드는 아래처럼 풀면 된다.
 
@@ -187,7 +198,7 @@ MXW01 문서 기본값은 `0x5D`(93)이지만 1-bit 글씨가 열전사지에서
 | `math.js` | 수식 렌더러 (위첨자·아래첨자·가로선 분수 파싱 · 레이아웃 · 줄바꿈 · DOM 없음) |
 | `gemini.js` | Gemini Flash REST 호출 (프롬프트 · JSON 파싱 · 한국어 오류 · 모델 폴백) |
 | `erase.js` | 흰색 지우개 브러시 (획 좌표 · 흰색 칠하기 · Undo · 회전·라벨 좌표 변환 · DOM 없음) |
-| `restore.js` | 유료 AI 복원 (fal.ai GPT Image 2.5 요청/응답 · 오류 안내 · fal 잔액 조회 · 기기 사용량) |
+| `restore.js` | 유료 AI 복원 (WaveSpeedAI GPT Image 2.5 Flare Edit 업로드·제출·폴링 · 오류 안내 · 잔액 조회 · 기기 사용량) |
 | `graph.js` | AI 그래프·도형 설계도 → 384px 그리기 (안전한 수식 파서 · normalize · plan · Canvas draw · 사진 크롭 상자) |
 | `history.js` | 이전 인쇄 기록 (localStorage 최근 20건 · 용량 초과 시 오래된 것부터 폐기) |
 | `tools/decode_diag.py` | 앱에서 복사한 `C15D1.` 진단 코드를 JSON으로 푸는 스크립트 |
