@@ -170,8 +170,9 @@
 
     const frame = document.createElement("div");
     frame.className = "crop-frame";
+    frame.tabIndex = 0;
     frame.setAttribute("role", "application");
-    frame.setAttribute("aria-label", "사진 자르기 · 사진을 끌어 새로 자르거나 모서리·변을 잡아 조절");
+    frame.setAttribute("aria-label", "사진 자르기 · 사진을 끌어 새로 자르거나 모서리·변을 잡아 조절(PC에서는 방향키로 미세조정)");
 
     const photoCanvas = document.createElement("canvas");
     photoCanvas.className = "crop-photo";
@@ -359,6 +360,44 @@
     frame.addEventListener("pointerup", onUp);
     frame.addEventListener("pointercancel", onUp);
     frame.addEventListener("dragstart", (ev) => ev.preventDefault());
+
+    /* PC 보조: 방향키 = 상자 옮기기, Shift+방향키 = 크기 조절 (1%, Ctrl/⌘ 면 5%) */
+    let commitTimer = null;
+    function scheduleCommit() {
+      if (commitTimer) clearTimeout(commitTimer);
+      commitTimer = setTimeout(() => {
+        commitTimer = null;
+        if (o.onCommit) o.onCommit({ x: rect.x, y: rect.y, w: rect.w, h: rect.h });
+      }, 140);
+    }
+    function onKey(ev) {
+      if (!photo) return;
+      const k = ev.key;
+      const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const dir = arrows[k];
+      if (!dir) return;
+      const step = (ev.ctrlKey || ev.metaKey ? 5 : 1) / 100;
+      const m = metrics();
+      if (!m) return;
+      let next = null;
+      if (ev.shiftKey) {
+        const min = minSize(m);
+        const x1 = rect.x + rect.w, y1 = rect.y + rect.h;
+        if (k === "ArrowLeft") next = resizeRect(rect, "w", rect.x + step, rect.y, min.w, min.h);
+        else if (k === "ArrowRight") next = resizeRect(rect, "e", x1 + step, rect.y, min.w, min.h);
+        else if (k === "ArrowUp") next = resizeRect(rect, "n", rect.x, rect.y + step, min.w, min.h);
+        else next = resizeRect(rect, "s", rect.x, y1 + step, min.w, min.h);
+      } else {
+        next = moveRect(rect, dir[0] * step, dir[1] * step);
+      }
+      if (!next) return;
+      if (ev.cancelable) ev.preventDefault();
+      rect = next;
+      layout();
+      if (o.onInput) o.onInput({ x: rect.x, y: rect.y, w: rect.w, h: rect.h });
+      scheduleCommit();
+    }
+    frame.addEventListener("keydown", onKey);
 
     const api = {
       setPhoto(img) {
