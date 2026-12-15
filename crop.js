@@ -315,6 +315,7 @@
       };
       frame.style.cursor = CURSORS[target] || "crosshair";
       host.classList.add("cropping");
+      try { frame.focus({ preventScroll: true }); } catch (e) { try { frame.focus(); } catch (e2) { /* 무시 */ } }
       try { frame.setPointerCapture(ev.pointerId); } catch (e) { /* 미지원 브라우저 */ }
       if (ev.cancelable) ev.preventDefault();
     }

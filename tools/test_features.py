@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.8"
-CACHE = "c15-printer-v18"
+VERSION = "1.1.9"
+CACHE = "c15-printer-v19"
 
 JS_BOOT = r"""
 var __out = [];
@@ -1749,7 +1749,7 @@ def file_checks(results):
                     "frame.setPointerCapture" in crop_js, ""))
     results.append(("자르기 상자 회전 연동", "C15Crop.geometry.rotateRect(" in html and
                     "function rotateRect(" in crop_js, ""))
-    results.append(("자르기 키보드 미세조정", "frame.tabIndex = 0" in crop_js and
+    results.append(("자르기 키보드 미세조정", "frame.tabIndex = 0" in crop_js and "frame.focus({ preventScroll: true })" in crop_js and
                     'frame.addEventListener("keydown", onKey)' in crop_js and "Shift+방향키" in crop_js, ""))
     results.append(("전체 선택 버튼", html.count(">전체 선택</button>") == 2 and 'id="ai-crop-reset"' in html, ""))
 
