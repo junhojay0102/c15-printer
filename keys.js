@@ -19,8 +19,9 @@
  *  C15Keys.b64encode / b64decode
  *  C15Keys.friendlyError(err)              화면에 보여 줄 짧은 한국어
  *  C15Keys.keysParamOn(search)             주소에 ?keys=1(&keys=1) 이 붙었는지 (1회성 키 설정창 열기)
+ *  C15Keys.backupParamOn(search)           주소에 ?backup=1(#backup) 이 붙었는지 (1회성 백업창 열기)
  *  C15Keys.panelVisibility({gemini,wavespeed,query})
- *                                          키 설정창을 숨길지·펼칠지 (순수 함수 · DOM 없음)
+ *                                          키 설정창·백업창을 숨길지·펼칠지 (순수 함수 · DOM 없음)
  *
  *  Web Crypto(subtle)는 앱에서는 window.crypto.subtle 을 그대로 쓰고,
  *  테스트(quickjs)에서는 같은 모양의 구현을 { subtle } 로 넣어 검사한다.
@@ -329,9 +330,9 @@
    * 주소에 keys=1 이 붙은 로드에서만(1회성) 키가 있어도 보여 주고 펼친다.
    *   ?keys=1 · &keys=1 · ?keys  → 켜짐 / ?keys=0 · keys=false · keys=off → 꺼짐
    */
-  function keysParamOn(search) {
+  function paramOn(search, name) {
     const s = String(search == null ? "" : search);
-    const re = /(?:^|[?&])keys(?:=([^&#]*))?/gi;
+    const re = new RegExp("(?:^|[?&#])" + name + "(?:=([^&#]*))?", "gi");
     let m, val = null;
     while ((m = re.exec(s)) !== null) val = m[1] == null ? "" : m[1];
     if (val === null) return false;
@@ -339,15 +340,43 @@
     return v !== "0" && v !== "false" && v !== "off" && v !== "no";
   }
 
+  /** ?keys=1(&keys=1, #keys) : 키 설정창까지 강제로 연다(수정·삭제용) */
+  function keysParamOn(search) {
+    return paramOn(search, "keys");
+  }
+
+  /** ?backup=1(&backup=1, #backup) : 키 암호화 백업·불러오기 창만 연다(일회성 링크용) */
+  function backupParamOn(search) {
+    return paramOn(search, "backup");
+  }
+
+  /**
+   * 키 설정창·백업창을 숨길지·펼칠지 계산한다(순수 함수).
+   *  - 키가 이 기기에 저장되어 있으면 그 설정창은 숨긴다.
+   *  - 백업·불러오기 창도 키가 하나라도 있으면 숨긴다(평소 화면에서 빠진다).
+   *  - 주소에 ?keys=1 이 붙으면 키 설정창까지, ?backup=1 이 붙으면 백업창을 1회성으로 연다.
+   */
   function panelVisibility(opts) {
     const o = opts || {};
-    const forced = keysParamOn(o.query);
+    const query = o.query == null ? "" : o.query;
+    const keysOn = keysParamOn(query);
+    const backupOn = backupParamOn(query);
+    const forced = keysOn;
+    const backupForced = keysOn || backupOn;
     const has = function (v) { return String(v == null ? "" : v).trim().length > 0; };
     const one = function (key) {
       const saved = has(key);
       return { saved: saved, hidden: saved && !forced, open: forced };
     };
-    return { forced: forced, gemini: one(o.gemini), wavespeed: one(o.wavespeed) };
+    const anySaved = has(o.gemini) || has(o.wavespeed);
+    return {
+      forced: forced,
+      backupForced: backupForced,
+      backupOnly: backupOn && !keysOn,
+      gemini: one(o.gemini),
+      wavespeed: one(o.wavespeed),
+      backup: { saved: anySaved, hidden: anySaved && !backupForced, open: backupForced }
+    };
   }
 
   function friendlyError(err) {
@@ -370,6 +399,7 @@
     LEGACY_KEY_NAMES: LEGACY_KEY_NAMES,
     checkPassword: checkPassword,
     keysParamOn: keysParamOn,
+    backupParamOn: backupParamOn,
     panelVisibility: panelVisibility,
     buildPayload: buildPayload,
     hasAnyKey: hasAnyKey,

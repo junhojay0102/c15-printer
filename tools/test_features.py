@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.6"
-CACHE = "c15-printer-v16"
+VERSION = "1.1.7"
+CACHE = "c15-printer-v17"
 
 JS_BOOT = r"""
 var __out = [];
@@ -1098,6 +1098,125 @@ JS_KEY_VIS_TESTS = r"""
   var wsOnly = K.panelVisibility({ gemini: "", wavespeed: "ws-test-key", query: "?keys=1" });
   check("?keys=1 은 키 없는 창도 열어 둠", wsOnly.wavespeed.hidden === false && wsOnly.wavespeed.open === true &&
     wsOnly.gemini.hidden === false && wsOnly.gemini.open === true, JSON.stringify(wsOnly));
+
+  /* ---------- ?backup=1 링크와 백업창 숨김 (v1.1.7) ---------- */
+  if (typeof K.backupParamOn !== "function") {
+    check("백업 링크 판독 함수(backupParamOn)", false, typeof K.backupParamOn);
+    return;
+  }
+  var bOn = ["?backup=1", "?a=1&backup=1", "&backup=1", "?backup", "?BACKUP=1", "#backup"];
+  var bOff = ["", "?backup=0", "?backup=false", "?backup=off", "?xbackup=1", "?keys=1", "#keys"];
+  var bOnBad = [], bOffBad = [];
+  bOn.forEach(function (q) { if (!K.backupParamOn(q)) bOnBad.push(q); });
+  bOff.forEach(function (q) { if (K.backupParamOn(q)) bOffBad.push(q); });
+  check("?backup=1·#backup 이면 백업창 열기", bOnBad.length === 0, bOnBad.join(" "));
+  check("?backup=0·없음·?keys=1 은 백업 링크 아님", bOffBad.length === 0, bOffBad.join(" "));
+
+  var bSaved = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "", query: "" });
+  check("키가 있으면 백업창은 숨김", bSaved.backup.saved === true && bSaved.backup.hidden === true &&
+    bSaved.backup.open === false && bSaved.backupOnly === false, JSON.stringify(bSaved.backup));
+
+  var bForced = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "ws-test-key", query: "?backup=1" });
+  check("?backup=1 이면 키가 있어도 백업창을 펼침", bForced.backup.hidden === false && bForced.backup.open === true &&
+    bForced.backupOnly === true && bForced.forced === false, JSON.stringify(bForced));
+  check("?backup=1 은 키 입력창을 열지 않음", bForced.gemini.hidden === true && bForced.wavespeed.hidden === true,
+    JSON.stringify(bForced));
+
+  var bEmpty = K.panelVisibility({ gemini: "", wavespeed: "", query: "" });
+  check("키가 없는 기기에서는 백업창 유지(새 기기 불러오기)", bEmpty.backup.saved === false &&
+    bEmpty.backup.hidden === false && bEmpty.backup.open === false, JSON.stringify(bEmpty.backup));
+
+  var bKeys = K.panelVisibility({ gemini: "AIza-test-key", wavespeed: "ws-test-key", query: "?keys=1" });
+  check("?keys=1 이면 백업창도 같이 펼침", bKeys.backup.open === true && bKeys.backupOnly === false,
+    JSON.stringify(bKeys.backup));
+})()
+"""
+
+
+JS_CROP_TESTS = r"""
+(function () {
+  var C = globalThis.C15Crop;
+  if (!C || !C.geometry) { check("자르기 모듈 로드(crop.js · 기하 계산)", false, "C15Crop 없음"); return; }
+  var G = C.geometry;
+
+  var full = G.full();
+  check("자르기 기본값은 사진 전체", full.x === 0 && full.y === 0 && full.w === 1 && full.h === 1, JSON.stringify(full));
+
+  /* 핸들 잡기: 모서리 > 변 > 안쪽 > 바깥 */
+  var r = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+  var hit = [
+    ["nw", 0.25, 0.25], ["ne", 0.75, 0.25], ["sw", 0.25, 0.75], ["se", 0.75, 0.75],
+    ["n", 0.5, 0.25], ["s", 0.5, 0.75], ["w", 0.25, 0.5], ["e", 0.75, 0.5],
+    ["move", 0.5, 0.5], ["outside", 0.05, 0.05]
+  ];
+  var hitBad = [];
+  hit.forEach(function (t) {
+    var got = G.hitTest(r, t[1], t[2], 0.04, 0.04);
+    if (got !== t[0]) hitBad.push(t[0] + "→" + got);
+  });
+  check("모서리·변·안쪽·바깥 잡기", hitBad.length === 0, hitBad.join(" "));
+
+  /* 변 하나만 늘리고 줄이기 */
+  var w1 = G.resizeRect(r, "w", 0.1, 0.5, 0.05, 0.05);
+  check("왼쪽 변 끌기: 오른쪽은 그대로", Math.abs(w1.x - 0.1) < 1e-6 && Math.abs(w1.w - 0.65) < 1e-6 &&
+    Math.abs(w1.y - 0.25) < 1e-6 && Math.abs(w1.h - 0.5) < 1e-6, JSON.stringify(w1));
+  var s1 = G.resizeRect(r, "s", 0.5, 0.6, 0.05, 0.05);
+  check("아래 변 끌기: 위는 그대로", Math.abs(s1.y - 0.25) < 1e-6 && Math.abs(s1.h - 0.35) < 1e-6, JSON.stringify(s1));
+  var se1 = G.resizeRect(r, "se", 0.9, 0.95, 0.05, 0.05);
+  check("오른아래 모서리 끌기", Math.abs(se1.x - 0.25) < 1e-6 && Math.abs(se1.y - 0.25) < 1e-6 &&
+    Math.abs(se1.w - 0.65) < 1e-6 && Math.abs(se1.h - 0.7) < 1e-6, JSON.stringify(se1));
+
+  /* 최소 크기·경계 */
+  var tiny = G.resizeRect(r, "e", 0.26, 0.5, 0.1, 0.1);
+  check("최소 크기보다 작아지지 않음", Math.abs(tiny.w - 0.1) < 1e-6, JSON.stringify(tiny));
+  var out = G.resizeRect(r, "e", 2, 0.5, 0.05, 0.05);
+  check("사진 밖으로는 못 늘림", Math.abs(out.x + out.w - 1) < 1e-6, JSON.stringify(out));
+  var out2 = G.resizeRect(r, "nw", -1, -1, 0.05, 0.05);
+  check("사진 밖으로는 못 줄임", out2.x === 0 && out2.y === 0, JSON.stringify(out2));
+
+  /* 통째로 옮기기 */
+  var mv = G.moveRect({ x: 0.5, y: 0.5, w: 0.3, h: 0.3 }, 0.9, 0.9);
+  check("옮기기는 사진 안에 붙잡힘", Math.abs(mv.x - 0.7) < 1e-6 && Math.abs(mv.y - 0.7) < 1e-6 &&
+    Math.abs(mv.w - 0.3) < 1e-6, JSON.stringify(mv));
+  var mv2 = G.moveRect({ x: 0.5, y: 0.5, w: 0.3, h: 0.3 }, -0.1, -0.2);
+  check("옮기기(음수 방향)", Math.abs(mv2.x - 0.4) < 1e-6 && Math.abs(mv2.y - 0.3) < 1e-6, JSON.stringify(mv2));
+
+  /* 새로 그리기: 반대 방향으로 끌어도 같은 상자 */
+  var n1 = G.rectFromPoints(0.8, 0.9, 0.2, 0.3, 0.05, 0.05);
+  check("끌어서 새로 자르기(역방향 포함)", Math.abs(n1.x - 0.2) < 1e-6 && Math.abs(n1.y - 0.3) < 1e-6 &&
+    Math.abs(n1.w - 0.6) < 1e-6 && Math.abs(n1.h - 0.6) < 1e-6, JSON.stringify(n1));
+  var n2 = G.rectFromPoints(0.5, 0.5, 0.51, 0.51, 0.1, 0.1);
+  check("짧게 그어도 최소 크기", Math.abs(n2.w - 0.1) < 1e-6 && Math.abs(n2.h - 0.1) < 1e-6, JSON.stringify(n2));
+
+  /* 회전: 자르기 상자가 지우개 획과 같은 방향으로 돈다 */
+  var rr = { x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
+  var r90 = G.rotateRect(rr, 90);
+  check("90° 회전한 자르기 상자", Math.abs(r90.x - 0.4) < 1e-6 && Math.abs(r90.y - 0.1) < 1e-6 &&
+    Math.abs(r90.w - 0.4) < 1e-6 && Math.abs(r90.h - 0.3) < 1e-6, JSON.stringify(r90));
+  var r360 = G.rotateRect(rr, 360);
+  check("360° 는 제자리", Math.abs(r360.x - rr.x) < 1e-6 && Math.abs(r360.w - rr.w) < 1e-6, JSON.stringify(r360));
+  var rBack = G.rotateRect(r90, -90);
+  check("-90° 로 되돌리기", Math.abs(rBack.x - rr.x) < 1e-6 && Math.abs(rBack.y - rr.y) < 1e-6 &&
+    Math.abs(rBack.w - rr.w) < 1e-6 && Math.abs(rBack.h - rr.h) < 1e-6, JSON.stringify(rBack));
+
+  if (globalThis.C15Erase && C15Erase.transformStrokes) {
+    var W = 100, H = 200;
+    var box = G.boxPx(rr, W, H);
+    var cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    var moved = C15Erase.transformStrokes([{ id: 1, r: 2, pts: [[Math.round(cx), Math.round(cy)]] }], 90, W, H)[0].pts[0];
+    var nbox = G.boxPx(r90, H, W);
+    var inside = moved[0] >= nbox.x && moved[0] <= nbox.x + nbox.w && moved[1] >= nbox.y && moved[1] <= nbox.y + nbox.h;
+    check("회전 뒤 획이 자른 영역 안에 남음", inside,
+      moved.join(",") + " vs " + JSON.stringify(nbox));
+  }
+
+  /* 비율 → 픽셀 */
+  var px = G.boxPx({ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, 100, 50);
+  check("비율 → 픽셀 사각형", px.x === 10 && px.y === 10 && px.w === 30 && px.h === 20, JSON.stringify(px));
+  var pxFull = G.boxPx(G.full(), 384, 1000);
+  check("전체 선택은 사진 전체 픽셀", pxFull.x === 0 && pxFull.y === 0 && pxFull.w === 384 && pxFull.h === 1000, JSON.stringify(pxFull));
+  var txt = G.sizeText({ x: 0, y: 0, w: 0.5, h: 0.5 }, 400, 400);
+  check("자르기 크기 안내 문구", txt.indexOf("200×200px") >= 0 && txt.indexOf("25%") >= 0, txt);
 })()
 """
 
@@ -1433,9 +1552,9 @@ def file_checks(results):
     results.append(("footer 버전 표기", f'v{VERSION}' in html, VERSION))
     results.append(("sw 캐시 이름", f'CACHE = "{CACHE}"' in sw, CACHE))
     results.append(("sw CODE_VERSION", f'CODE_VERSION = "{VERSION}"' in sw, VERSION))
-    for mod in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js"):
+    for mod in ("qr.js", "scan.js", "erase.js", "crop.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js"):
         results.append((f"script 로드 {mod}", f'./{mod}?v={VERSION}' in html, ""))
-    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js")), ""))
+    results.append(("sw precache 새 모듈", all(f'./{m}?v=' in sw for m in ("qr.js", "scan.js", "erase.js", "crop.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js")), ""))
 
     tabs = re.findall(r'<button class="tab[^"]*" data-tab="([a-z]+)"', html)
     results.append(("탭 4개 순서", tabs == ["ai", "image", "text", "history"], " → ".join(tabs)))
@@ -1616,14 +1735,40 @@ def file_checks(results):
                     "if (keysBackupPanel && !keysBackupPanel.open) keysBackupPanel.open = true;" in html and
                     "offerRepoBackupOnEmptyDevice();" in html, ""))
 
+    # v1.1.7 갤러리식 사진 자르기 (crop.js)
+    crop_js = (ROOT / "crop.js").read_text(encoding="utf-8")
+    results.append(("자르기 모듈(crop.js)", "C15Crop" in crop_js and "function hitTest(" in crop_js and
+                    "function create(" in crop_js and "rotateRect" in crop_js, ""))
+    results.append(("자르기 영역은 사진 위에 직접(AI·이미지)", 'id="ai-crop-ui"' in html and 'id="img-crop-ui"' in html and
+                    "C15Crop.create(" in html and "updateCropStage(rotated)" in html, ""))
+    results.append(("% 슬라이더 자르기 제거", 'id="ai-crop-top"' not in html and 'id="img-crop-top"' not in html and
+                    "cropPct()" not in html and "SCAN.cropBox(rotated" not in html, ""))
+    results.append(("모서리·변 핸들 8개", html.count('data-h="nw"') == 1 and crop_js.count('"nw", "n", "ne", "e", "se", "s", "sw", "w"') == 1, ""))
+    results.append(("자르기 손가락 조작(터치 스크롤 방지)",
+                    ".crop-frame" in html and "touch-action: none" in html and
+                    "frame.setPointerCapture" in crop_js, ""))
+    results.append(("자르기 상자 회전 연동", "C15Crop.geometry.rotateRect(" in html and
+                    "function rotateRect(" in crop_js, ""))
+    results.append(("전체 선택 버튼", html.count(">전체 선택</button>") == 2 and 'id="ai-crop-reset"' in html, ""))
+
+    # v1.1.7 백업창 숨김 · ?backup=1 일회성 링크
+    keys_js2 = (ROOT / "keys.js").read_text(encoding="utf-8")
+    results.append(("백업 링크 판독(?backup=1)", "function backupParamOn(" in keys_js2 and
+                    "backupParamOn: backupParamOn" in keys_js2, ""))
+    results.append(("키가 있으면 백업창 숨김", '<details id="ai-keys-backup" class="key-panel" hidden>' in html and
+                    "bp.hidden = v.backup.hidden" in html and "if (v.backup.open) bp.open = true" in html, ""))
+    results.append(("?backup=1 일회성 안내 문구", 'id="keys-mode-note"' in html and "?backup=1" in html and
+                    "scrollToKeysBackup" in html, ""))
+
 
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
-    for name in ("qr.js", "scan.js", "erase.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js", "keys.js"):
+    for name in ("qr.js", "scan.js", "erase.js", "crop.js", "restore.js", "gemini.js", "words.js", "history.js", "math.js", "graph.js", "protocol.js", "keys.js"):
         ctx.eval((ROOT / name).read_text(encoding="utf-8"))
     ctx.eval(JS_BOOT)
     ctx.eval(JS_KEY_VIS_TESTS)
+    ctx.eval(JS_CROP_TESTS)
     raw = ctx.eval(JS_TESTS)
     drain(ctx)
     results = [(r["name"], r["ok"], r["detail"]) for r in json.loads(raw)]

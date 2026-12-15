@@ -259,9 +259,50 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .crop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 10px 0 4px; }
-  .crop-cell { font-size: 11px; color: var(--muted); }
-  .crop-cell span { display: flex; justify-content: space-between; }
+  /* 갤러리식 사진 자르기 (crop.js) — 사진 위에서 직접 끌어 자른다 */
+  .crop-ui { margin: 10px 0 2px; }
+  .crop-wrap { display: block; text-align: center; }
+  .crop-frame {
+    position: relative; display: block; margin: 0 auto; max-width: 100%; line-height: 0;
+    border-radius: 10px; background: #0b0f14;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .crop-photo { display: block; width: 100%; height: 100%; border-radius: 10px; }
+  .crop-photo[hidden] { display: none; }
+  .crop-shade { position: absolute; background: rgba(8, 12, 18, 0.58); pointer-events: none; }
+  .crop-box {
+    position: absolute; border: 2px solid #fff; border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 14px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+  .crop-grid { position: absolute; inset: 0; }
+  .crop-grid i { position: absolute; background: rgba(255, 255, 255, 0.38); }
+  .crop-grid i:nth-child(1) { left: 33.333%; top: 0; bottom: 0; width: 1px; }
+  .crop-grid i:nth-child(2) { left: 66.666%; top: 0; bottom: 0; width: 1px; }
+  .crop-grid i:nth-child(3) { top: 33.333%; left: 0; right: 0; height: 1px; }
+  .crop-grid i:nth-child(4) { top: 66.666%; left: 0; right: 0; height: 1px; }
+  .crop-handle { position: absolute; width: 30px; height: 30px; display: grid; place-items: center; }
+  .crop-handle::before {
+    content: ""; display: block; width: 14px; height: 14px; border-radius: 4px; background: #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .crop-handle[data-h="n"]::before, .crop-handle[data-h="s"]::before { width: 30px; height: 7px; border-radius: 5px; }
+  .crop-handle[data-h="e"]::before, .crop-handle[data-h="w"]::before { width: 7px; height: 30px; border-radius: 5px; }
+  .crop-handle[data-h="nw"] { left: 0; top: 0; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="n"] { left: 50%; top: 0; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="ne"] { left: 100%; top: 0; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="e"] { left: 100%; top: 50%; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="se"] { left: 100%; top: 100%; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="s"] { left: 50%; top: 100%; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="sw"] { left: 0; top: 100%; transform: translate(-50%, -50%); }
+  .crop-handle[data-h="w"] { left: 0; top: 50%; transform: translate(-50%, -50%); }
+  .crop-ui.cropping .crop-handle::before { transform: scale(1.12); }
+  .crop-cap {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px;
+    margin-top: 6px; font-size: 11px; color: var(--muted);
+  }
+  .crop-cap .crop-size { font-family: "JetBrains Mono", monospace; color: var(--text); }
+  .crop-cap .crop-tip { margin-left: auto; }
   .scan-preview {
     width: 100%;
     max-width: 300px;
@@ -520,15 +561,10 @@
         <div class="btn-row">
           <button id="ai-rot-ccw" class="btn btn-mini" type="button">↺ 90°</button>
           <button id="ai-rot-cw" class="btn btn-mini" type="button">↻ 90°</button>
-          <button id="ai-crop-reset" class="btn btn-mini" type="button">자르기 초기화</button>
+          <button id="ai-crop-reset" class="btn btn-mini" type="button">전체 선택</button>
           <span id="ai-src-info" class="pill">사진 없음</span>
         </div>
-        <div class="crop-grid">
-          <div class="crop-cell"><span>위 <b id="ai-crop-top-v">0%</b></span><input id="ai-crop-top" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>아래 <b id="ai-crop-bottom-v">0%</b></span><input id="ai-crop-bottom" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>왼쪽 <b id="ai-crop-left-v">0%</b></span><input id="ai-crop-left" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>오른쪽 <b id="ai-crop-right-v">0%</b></span><input id="ai-crop-right" type="range" min="0" max="60" value="0"></div>
-        </div>
+        <div id="ai-crop-ui" class="crop-ui" hidden></div>
         <div class="field">
           <label for="ai-mode-select">보정 프리셋</label>
           <select id="ai-mode-select">
@@ -572,9 +608,10 @@
             <div class="key-status">무료 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></div>
           </div>
         </details>
-        <details id="ai-keys-backup" class="key-panel">
+        <details id="ai-keys-backup" class="key-panel" hidden>
           <summary>🔐 키 암호화 백업·불러오기</summary>
           <div class="key-body">
+            <div id="keys-mode-note" class="key-status" hidden>🔗 백업 링크(<b>?backup=1</b>)로 열렀어. 이 기기의 키를 암호화해 내보내거나, 백업 파일·암호문에서 키를 불러올 수 있어. 링크 없이 열면 이 창은 숨겨져.</div>
             <div id="keys-repo-status" class="key-status">저장소 백업 파일 확인 중…</div>
             <div id="keys-repo-load-row" class="input-row" hidden>
               <input id="keys-repo-pw" type="password" autocomplete="current-password" spellcheck="false" placeholder="백업 비밀번호 (10자 이상)">
@@ -704,15 +741,10 @@ abandon : 버리다"></textarea>
         <div class="btn-row">
           <button id="img-rot-ccw" class="btn btn-mini" type="button">↺ 90°</button>
           <button id="img-rot-cw" class="btn btn-mini" type="button">↻ 90°</button>
-          <button id="img-crop-reset" class="btn btn-mini" type="button">자르기 초기화</button>
+          <button id="img-crop-reset" class="btn btn-mini" type="button">전체 선택</button>
           <span id="img-src-info" class="pill">사진 없음</span>
         </div>
-        <div class="crop-grid">
-          <div class="crop-cell"><span>위 <b id="img-crop-top-v">0%</b></span><input id="img-crop-top" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>아래 <b id="img-crop-bottom-v">0%</b></span><input id="img-crop-bottom" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>왼쪽 <b id="img-crop-left-v">0%</b></span><input id="img-crop-left" type="range" min="0" max="60" value="0"></div>
-          <div class="crop-cell"><span>오른쪽 <b id="img-crop-right-v">0%</b></span><input id="img-crop-right" type="range" min="0" max="60" value="0"></div>
-        </div>
+        <div id="img-crop-ui" class="crop-ui" hidden></div>
         <div class="field">
           <label for="img-mode-select">변환 방식</label>
           <select id="img-mode-select">
@@ -894,7 +926,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.6</span>
+      <span class="ver-text" id="app-version">v1.1.7</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -904,20 +936,21 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.6"></script>
-<script src="./qr.js?v=1.1.6"></script>
-<script src="./scan.js?v=1.1.6"></script>
-<script src="./erase.js?v=1.1.6"></script>
-<script src="./restore.js?v=1.1.6"></script>
-<script src="./gemini.js?v=1.1.6"></script>
-<script src="./words.js?v=1.1.6"></script>
-<script src="./history.js?v=1.1.6"></script>
-<script src="./math.js?v=1.1.6"></script>
-<script src="./graph.js?v=1.1.6"></script>
-<script src="./keys.js?v=1.1.6"></script>
+<script src="./protocol.js?v=1.1.7"></script>
+<script src="./qr.js?v=1.1.7"></script>
+<script src="./scan.js?v=1.1.7"></script>
+<script src="./erase.js?v=1.1.7"></script>
+<script src="./crop.js?v=1.1.7"></script>
+<script src="./restore.js?v=1.1.7"></script>
+<script src="./gemini.js?v=1.1.7"></script>
+<script src="./words.js?v=1.1.7"></script>
+<script src="./history.js?v=1.1.7"></script>
+<script src="./math.js?v=1.1.7"></script>
+<script src="./graph.js?v=1.1.7"></script>
+<script src="./keys.js?v=1.1.7"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.6";
+  const APP_VERSION = "1.1.7";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1200,19 +1233,38 @@ compose : 구성하다"></textarea>
     });
     if (threshAuto) threshAuto.addEventListener("click", () => { setThreshMode("auto"); renderNow(); });
 
-    function cropPct() {
-      return {
-        top: Number(el("crop-top").value),
-        bottom: Number(el("crop-bottom").value),
-        left: Number(el("crop-left").value),
-        right: Number(el("crop-right").value)
-      };
+    /* ---------- 갤러리식 사진 자르기 (crop.js) ----------
+     * 사진 위에서 바로 끌어 자른다. 값은 사진 기준 0~1 비율 { x, y, w, h } 하나로만 둔다. */
+    const fullCrop = () => ({ x: 0, y: 0, w: 1, h: 1 });
+    ed.crop = fullCrop();
+    const cropHost = el("crop-ui");
+    const cropUi = (window.C15Crop && cropHost)
+      ? C15Crop.create(cropHost, {
+          onCommit: () => { renderNow(); }
+        })
+      : null;
+    let cropStageKey = "";
+
+    function cropBoxFor(img) {
+      if (window.C15Crop) return C15Crop.geometry.boxPx(ed.crop, img.width, img.height);
+      return SCAN.cropBox(img, { top: 0, bottom: 0, left: 0, right: 0 });
     }
-    function showCropLabels() {
-      ["top", "bottom", "left", "right"].forEach((k) => {
-        const v = el("crop-" + k + "-v");
-        if (v) v.textContent = el("crop-" + k).value + "%";
-      });
+
+    /** 자르기 화면에 회전본 사진(지운 데는 흰색)을 그린다. 사진·획이 바뀔 때만 다시 그린다. */
+    function updateCropStage(rotated) {
+      if (!cropUi) return;
+      const key = rotated.width + "x" + rotated.height + "#" + ed.rotation + "#" + ERASE.countPoints(ed.strokes);
+      if (key !== cropStageKey) {
+        cropStageKey = key;
+        cropUi.setPhoto(rotated);
+      }
+      cropUi.show();
+      cropUi.setRect(ed.crop);
+    }
+
+    function setCrop(rect) {
+      ed.crop = rect;
+      if (cropUi) cropUi.setRect(ed.crop);
     }
 
     function drawRotated(img, deg, maxSide) {
@@ -1255,7 +1307,6 @@ compose : 구성하다"></textarea>
 
     function renderNow() {
       timer = null;
-      showCropLabels();
       if (!ed.source) {
         preview.hidden = true;
         cap.textContent = "";
@@ -1263,6 +1314,8 @@ compose : 구성하다"></textarea>
         ed.labelCanvas = null;
         ed.processedCanvas = null;
         ed.croppedRaw = null;
+        cropStageKey = "";
+        if (cropUi) cropUi.clear();
         if (eraseView) eraseView.hidden = true;
         updateEraseInfo();
         if (o.onChange) o.onChange();
@@ -1272,7 +1325,8 @@ compose : 구성하다"></textarea>
         const rotated = drawRotated(ed.source, ed.rotation, 1200);
         ed.rotatedSize = { width: rotated.width, height: rotated.height };
         ERASE.applyStrokes(rotated, ed.strokes);
-        const box = SCAN.cropBox(rotated, cropPct());
+        updateCropStage(rotated);
+        const box = cropBoxFor(rotated);
         ed.cropBox = box;
         const cropped = SCAN.cropRect(rotated, box);
         if (cropped.width < 8 || cropped.height < 8) {
@@ -1318,6 +1372,8 @@ compose : 구성하다"></textarea>
         ed.source = im;
         ed.rotation = 0;
         ed.strokes = [];
+        ed.crop = fullCrop();
+        cropStageKey = "";
         URL.revokeObjectURL(url);
         renderNow();
       };
@@ -1342,14 +1398,13 @@ compose : 구성하다"></textarea>
         ed.strokes = ERASE.transformStrokes(ed.strokes, deg, size.width, size.height);
       }
       ed.rotation = ((ed.rotation + deg) % 360 + 360) % 360;
+      /* 자르기 상자도 사진과 같이 돌린다(지우개 획과 같은 방향). */
+      if (window.C15Crop) setCrop(C15Crop.geometry.rotateRect(ed.crop, deg));
       renderNow();
     }
     el("crop-reset").addEventListener("click", () => {
-      ["top", "bottom", "left", "right"].forEach((k) => { el("crop-" + k).value = 0; });
+      setCrop(fullCrop());
       renderNow();
-    });
-    ["top", "bottom", "left", "right"].forEach((k) => {
-      el("crop-" + k).addEventListener("input", schedule);
     });
     modeSel.addEventListener("change", () => {
       ed.mode = modeSel.value;
@@ -1474,7 +1529,14 @@ compose : 구성하다"></textarea>
       ["pointerup", "pointercancel"].forEach((t) => eraseView.addEventListener(t, endStroke));
     }
 
-    ed.setImage = (img) => { ed.source = img; ed.rotation = 0; ed.strokes = []; renderNow(); };
+    ed.setImage = (img) => {
+      ed.source = img;
+      ed.rotation = 0;
+      ed.strokes = [];
+      ed.crop = fullCrop();
+      cropStageKey = "";
+      renderNow();
+    };
     ed.render = renderNow;
     ed.hasPhoto = () => Boolean(ed.source && ed.labelCanvas);
     ed.clearStrokes = () => { ed.strokes = ERASE.reset(); renderNow(); };
@@ -1528,7 +1590,7 @@ compose : 구성하다"></textarea>
       const url = ed.processedCanvas.toDataURL("image/png");
       return { base64: url.slice(url.indexOf(",") + 1), mime: "image/png" };
     };
-    ed.cropPct = cropPct;
+    ed.cropRect = () => ({ x: ed.crop.x, y: ed.crop.y, w: ed.crop.w, h: ed.crop.h });
     return ed;
   }
 
@@ -2640,7 +2702,7 @@ compose : 구성하다"></textarea>
     const v = KEYS.panelVisibility({
       gemini: geminiKey(),
       wavespeed: wsKey(),
-      query: typeof location !== "undefined" ? location.search : "",
+      query: typeof location !== "undefined" ? (location.search || "") + (location.hash || "") : "",
     });
     const gp = $("#ai-keys");
     if (gp) {
@@ -2652,6 +2714,16 @@ compose : 구성하다"></textarea>
       wp.hidden = v.wavespeed.hidden;
       if (v.wavespeed.open) wp.open = true;
     }
+    /* 백업·불러오기 창: 키가 이 기기에 하나라도 있으면 평소 화면에서는 숨긴다.
+     * ?backup=1 (또는 ?keys=1) 일회성 링크로 열었을 때만 펼쳐 준다. */
+    const bp = $("#ai-keys-backup");
+    if (bp) {
+      bp.hidden = v.backup.hidden;
+      if (v.backup.open) bp.open = true;
+    }
+    const note = $("#keys-mode-note");
+    if (note) note.hidden = !v.backup.open;
+    if (v.backup.open && bp) scrollToKeysBackup(bp);
     /* ?keys=1 이면 유료 키 설정창까지 보이게 AI 이미지 복원 모드로 맞춰 준다. */
     if (v.forced && aiMode !== "restore") {
       aiMode = "restore";
@@ -2659,6 +2731,16 @@ compose : 구성하다"></textarea>
       applyAiModeUi();
     }
     return v;
+  }
+
+  /* ?backup=1 로 열었을 때 백업창이 화면 안에 들어오게 내려 준다(한 번만). */
+  let keysBackupScrolled = false;
+  function scrollToKeysBackup(bp) {
+    if (keysBackupScrolled || !bp) return;
+    keysBackupScrolled = true;
+    setTimeout(() => {
+      try { bp.scrollIntoView({ block: "start", behavior: "smooth" }); } catch { /* 미지원 브라우저 */ }
+    }, 120);
   }
 
   /* 새 기기 첫 접속처럼 이 기기에 키가 하나도 없으면 저장소의 keys.enc.json 을 조용히 확인해서
