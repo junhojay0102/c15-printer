@@ -927,7 +927,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.1.9</span>
+      <span class="ver-text" id="app-version">v1.1.10</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -937,21 +937,21 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.1.9"></script>
-<script src="./qr.js?v=1.1.9"></script>
-<script src="./scan.js?v=1.1.9"></script>
-<script src="./erase.js?v=1.1.9"></script>
-<script src="./crop.js?v=1.1.9"></script>
-<script src="./restore.js?v=1.1.9"></script>
-<script src="./gemini.js?v=1.1.9"></script>
-<script src="./words.js?v=1.1.9"></script>
-<script src="./history.js?v=1.1.9"></script>
-<script src="./math.js?v=1.1.9"></script>
-<script src="./graph.js?v=1.1.9"></script>
-<script src="./keys.js?v=1.1.9"></script>
+<script src="./protocol.js?v=1.1.10"></script>
+<script src="./qr.js?v=1.1.10"></script>
+<script src="./scan.js?v=1.1.10"></script>
+<script src="./erase.js?v=1.1.10"></script>
+<script src="./crop.js?v=1.1.10"></script>
+<script src="./restore.js?v=1.1.10"></script>
+<script src="./gemini.js?v=1.1.10"></script>
+<script src="./words.js?v=1.1.10"></script>
+<script src="./history.js?v=1.1.10"></script>
+<script src="./math.js?v=1.1.10"></script>
+<script src="./graph.js?v=1.1.10"></script>
+<script src="./keys.js?v=1.1.10"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.1.9";
+  const APP_VERSION = "1.1.10";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1241,7 +1241,7 @@ compose : 구성하다"></textarea>
     const cropHost = el("crop-ui");
     const cropUi = (window.C15Crop && cropHost)
       ? C15Crop.create(cropHost, {
-          onCommit: () => { renderNow(); }
+          onCommit: (r) => { setCrop(r); renderNow(); }
         })
       : null;
     let cropStageKey = "";
@@ -1264,7 +1264,7 @@ compose : 구성하다"></textarea>
     }
 
     function setCrop(rect) {
-      ed.crop = rect;
+      ed.crop = (rect && rect.w > 0 && rect.h > 0) ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : fullCrop();
       if (cropUi) cropUi.setRect(ed.crop);
     }
 

@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.1.9"
-CACHE = "c15-printer-v19"
+VERSION = "1.1.10"
+CACHE = "c15-printer-v20"
 
 JS_BOOT = r"""
 var __out = [];
@@ -1740,6 +1740,7 @@ def file_checks(results):
     results.append(("자르기 모듈(crop.js)", "C15Crop" in crop_js and "function hitTest(" in crop_js and
                     "function create(" in crop_js and "rotateRect" in crop_js, ""))
     results.append(("자르기 영역은 사진 위에 직접(AI·이미지)", 'id="ai-crop-ui"' in html and 'id="img-crop-ui"' in html and
+                    "onCommit: (r) => { setCrop(r); renderNow(); }" in html and "function setCrop(rect)" in html and
                     "C15Crop.create(" in html and "updateCropStage(rotated)" in html, ""))
     results.append(("% 슬라이더 자르기 제거", 'id="ai-crop-top"' not in html and 'id="img-crop-top"' not in html and
                     "cropPct()" not in html and "SCAN.cropBox(rotated" not in html, ""))
