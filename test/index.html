@@ -266,6 +266,8 @@
   }
 
   function renderList() {
+    document.title = state.data.meta.title + " · 문항 해설";
+    qInput.value = "";
     var items = state.data.items;
     var f = state.filter;
     var shown = items.filter(function (it) {
