@@ -787,14 +787,6 @@ abandon : 버리다"></textarea>
         </div>
 
         <div id="tmode-write">
-          <div class="field" id="prob-code-box">
-            <label for="prob-code">문제 코드 <small style="font-weight:500">· 중등 심화 레벨테스트 해설 불러오기</small></label>
-            <div class="btn-row" style="flex-wrap:nowrap">
-              <input id="prob-code" type="text" placeholder="예: LT-21" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase">
-              <button id="prob-code-load" class="btn btn-primary" type="button">불러오기</button>
-            </div>
-            <div id="prob-code-status" class="hint" style="margin-top:6px">예: LT-01 ~ LT-30 — 정답·핵심 풀이를 384px 라벨로 불러와.</div>
-          </div>
           <div class="field">
             <label for="txt-title">라벨 제목 (선택)</label>
             <input id="txt-title" type="text" placeholder="예: 공수1 오답 메모" value="">
@@ -935,7 +927,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.2.0</span>
+      <span class="ver-text" id="app-version">v1.2.1</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -945,21 +937,21 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.2.0"></script>
-<script src="./qr.js?v=1.2.0"></script>
-<script src="./scan.js?v=1.2.0"></script>
-<script src="./erase.js?v=1.2.0"></script>
-<script src="./crop.js?v=1.2.0"></script>
-<script src="./restore.js?v=1.2.0"></script>
-<script src="./gemini.js?v=1.2.0"></script>
-<script src="./words.js?v=1.2.0"></script>
-<script src="./history.js?v=1.2.0"></script>
-<script src="./math.js?v=1.2.0"></script>
-<script src="./graph.js?v=1.2.0"></script>
-<script src="./keys.js?v=1.2.0"></script>
+<script src="./protocol.js?v=1.2.1"></script>
+<script src="./qr.js?v=1.2.1"></script>
+<script src="./scan.js?v=1.2.1"></script>
+<script src="./erase.js?v=1.2.1"></script>
+<script src="./crop.js?v=1.2.1"></script>
+<script src="./restore.js?v=1.2.1"></script>
+<script src="./gemini.js?v=1.2.1"></script>
+<script src="./words.js?v=1.2.1"></script>
+<script src="./history.js?v=1.2.1"></script>
+<script src="./math.js?v=1.2.1"></script>
+<script src="./graph.js?v=1.2.1"></script>
+<script src="./keys.js?v=1.2.1"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.2.0";
+  const APP_VERSION = "1.2.1";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -2924,96 +2916,37 @@ compose : 구성하다"></textarea>
     if (activeTab === "text" && textMode === "write") renderWriteLabel();
   });
 
-  /* ---------- 문제 코드 불러오기 (LT-01 ~ LT-30 · ?code=LT-21) ---------- */
-  const PROB_DATA_URL = "./test/solutions.json";
-  let probDataCache = null;
-  let probLoadSeq = 0;
+  /* ---------- 외부 링크 텍스트 프리필 (?title=…&body=… · ?text=…) ----------
+   * 해설 페이지 같은 다른 사이트의 '🖨️ C15 라벨로 바로 인쇄' 버튼이 이 앱을 열면서
+   * 제목·내용을 주소로 넘겨 준다. 앱은 넘어온 글자만 칸에 채워 미리보기를 만들고,
+   * 코드나 데이터를 직접 읽어 오지 않는다(앱 안에 코드 입력 UI 없음).
+   *   ?title=라벨 제목&body=내용            (또는 ?text=내용)
+   *   &fsize=18  &rounds=1  &cutline=1    (선택) */
+  function applyTextPrefill() {
+    let p;
+    try { p = new URLSearchParams(location.search); } catch { return false; }
+    const title = String(p.get("title") || "").trim();
+    let body = p.get("body");
+    if (body == null || body === "") body = p.get("text");
+    body = body == null ? "" : String(body);
+    if (!title && !body.trim()) return false;
 
-  function normalizeProbCode(raw) {
-    const s = String(raw == null ? "" : raw).trim().toUpperCase().replace(/\s+/g, "");
-    let m = s.match(/^LT-?(\d{1,2})$/);
-    if (!m) m = s.match(/^(\d{1,2})$/);
-    if (!m) return null;
-    const n = parseInt(m[1], 10);
-    if (n < 1 || n > 30) return null;
-    return "LT-" + (n < 10 ? "0" : "") + n;
-  }
-
-  async function fetchProbData() {
-    if (probDataCache) return probDataCache;
-    const res = await fetch(PROB_DATA_URL, { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
-    probDataCache = data;
-    return data;
-  }
-
-  async function loadProblemCode(raw, opts) {
-    const o = opts || {};
-    const statusEl = $("#prob-code-status");
-    const setStatus = (msg, isErr) => {
-      if (!statusEl) return;
-      statusEl.textContent = msg;
-      statusEl.style.color = isErr ? "var(--danger)" : "";
-    };
-    const code = normalizeProbCode(raw);
-    if (!code) {
-      setStatus("코드를 확인해 줘 — 예: LT-21 (LT-01 ~ LT-30)", true);
-      return false;
+    $("#txt-title").value = title;
+    $("#txt-body").value = body;
+    $("#txt-rounds").checked = p.get("rounds") === "1";
+    $("#txt-cutline").checked = p.get("cutline") === "1";
+    const fsize = parseInt(p.get("fsize") || "", 10);
+    const sizeInput = $("#txt-fsize");
+    if (sizeInput && fsize >= 15 && fsize <= 30) {
+      sizeInput.value = String(fsize);
+      const lab = $("#lbl-fsize");
+      if (lab) lab.textContent = fsize + "px";
     }
-    const seq = ++probLoadSeq;
-    setStatus(code + " 해설을 불러오는 중…");
-    try {
-      const data = await fetchProbData();
-      if (seq !== probLoadSeq) return false;
-      const item = (data.items || []).find((x) => x.code === code);
-      if (!item) {
-        setStatus(code + " 문항을 찾지 못했어.", true);
-        return false;
-      }
-      const codeInput = $("#prob-code");
-      if (codeInput) codeInput.value = code;
-      // 직접 쓰기 → 텍스트 모드로 전환
-      setTextMode("write");
-      setTab("text");
-      $("#txt-title").value = item.labelTitle || (code + " 해설");
-      $("#txt-body").value = item.labelBody || "";
-      // 문제 코드 라벨은 깔끔하게 고정 (회독·절취선 해제, 글자 크기 18px)
-      $("#txt-rounds").checked = false;
-      $("#txt-cutline").checked = false;
-      const fsize = $("#txt-fsize");
-      if (fsize) {
-        fsize.value = "18";
-        const lab = $("#lbl-fsize");
-        if (lab) lab.textContent = "18px";
-      }
-      renderWriteLabel();
-      setStatus(code + " 불러옴 · 답 " + (item.answer || "") + " — 이제 'C15 바로 인쇄'만 누르면 돼.");
-      try {
-        const u = new URL(location.href);
-        u.searchParams.set("code", code);
-        history.replaceState(null, "", u.toString());
-      } catch {}
-      if (o.scroll) {
-        const box = $("#prob-code-box");
-        if (box && box.scrollIntoView) box.scrollIntoView({ block: "center", behavior: "smooth" });
-      }
-      return true;
-    } catch (e) {
-      if (seq !== probLoadSeq) return false;
-      setStatus("해설을 불러오지 못했어: " + (e && e.message ? e.message : String(e)) + " (인터넷 연결 확인)", true);
-      return false;
-    }
+    setTextMode("write");
+    setTab("text");
+    renderWriteLabel();
+    return true;
   }
-
-  (() => {
-    const btn = $("#prob-code-load");
-    const input = $("#prob-code");
-    if (btn) btn.addEventListener("click", () => loadProblemCode(input ? input.value : "", { scroll: false }));
-    if (input) input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); loadProblemCode(input.value, { scroll: false }); }
-    });
-  })();
 
   /* ---------- 영단어 모드 ---------- */
   $("#txt-words").addEventListener("input", () => { if (activeTab === "text" && textMode === "words") renderWordsLabel(); });
@@ -3967,10 +3900,7 @@ compose : 구성하다"></textarea>
     if (engEl) engEl.textContent = "엔진 v" + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
     setTab("ai");
     runDemoFromQuery();
-    try {
-      const codeParam = new URLSearchParams(location.search).get("code");
-      if (codeParam) loadProblemCode(codeParam, { scroll: false });
-    } catch {}
+    try { applyTextPrefill(); } catch (e) { console.warn("prefill 실패:", e); }
     updateProtoBadge();
     renderDiagLast();
     refreshDiagCode();
