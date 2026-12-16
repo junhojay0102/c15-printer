@@ -5,10 +5,10 @@
  *    (설치된 PWA가 예전 protocol.js 를 계속 물어 인쇄 방향 수정이 안 먹던 문제)
  *  - 오프라인·약전파일 때만 캐시에 있는 마지막 버전을 보여 준다.
  */
-const CACHE = "c15-printer-v20";
+const CACHE = "c15-printer-v21";
 
 // 버전이 바뀔 때 함께 바뀌는 주소(캐시 무효화용). index.html 의 <script> 태그와 맞춘다.
-const CODE_VERSION = "1.1.10";
+const CODE_VERSION = "1.2.0";
 
 const PRECACHE = [
   "./",
@@ -25,6 +25,7 @@ const PRECACHE = [
   "./math.js?v=" + CODE_VERSION,
   "./graph.js?v=" + CODE_VERSION,
   "./keys.js?v=" + CODE_VERSION,
+  "./test/solutions.json",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
