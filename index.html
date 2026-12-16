@@ -597,6 +597,11 @@
         <div id="ai-erase-cap" class="preview-cap">사진을 올리면 여기서 문질러 지울 수 있어(무료).</div>
 
         <div class="step-head"><span class="step-no">3</span>AI로 문제·힌트 정리</div>
+        <div class="seg" id="ai-outmode-seg">
+          <button data-outmode="variant" class="on" type="button">🔁 유사 변형 출제</button>
+          <button data-outmode="origin" type="button">원본 그대로</button>
+        </div>
+        <p class="hint" id="ai-outmode-note" style="margin:0 2px 10px"></p>
         <details id="ai-keys" class="key-panel" hidden>
           <summary>Gemini API 키 설정 (무료)</summary>
           <div class="key-body">
@@ -710,6 +715,12 @@ abandon : 버리다"></textarea>
         <div class="field">
           <label for="ai-hint">힌트</label>
           <textarea id="ai-hint" class="short" placeholder="20자 이내 한 줄 힌트"></textarea>
+        </div>
+        <div class="field" id="ai-answer-field" hidden>
+          <label for="ai-answer">정답 <small>화면 확인·채점용</small></label>
+          <textarea id="ai-answer" class="short" placeholder="변형 문제의 정답 (예: 12 / (1) 3 (2) 3/4)"></textarea>
+          <label class="check" style="margin-top:6px"><input id="ai-answer-on" type="checkbox"> 정답을 라벨 맨 아래 작게 인쇄 <span style="opacity:.6">(스포일러)</span></label>
+          <div id="ai-check-line" class="preview-cap"></div>
         </div>
         <div class="field">
           <label for="ai-title">라벨 제목 (선택)</label>
@@ -927,7 +938,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.2.1</span>
+      <span class="ver-text" id="app-version">v1.2.2</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -937,21 +948,21 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.2.1"></script>
-<script src="./qr.js?v=1.2.1"></script>
-<script src="./scan.js?v=1.2.1"></script>
-<script src="./erase.js?v=1.2.1"></script>
-<script src="./crop.js?v=1.2.1"></script>
-<script src="./restore.js?v=1.2.1"></script>
-<script src="./gemini.js?v=1.2.1"></script>
-<script src="./words.js?v=1.2.1"></script>
-<script src="./history.js?v=1.2.1"></script>
-<script src="./math.js?v=1.2.1"></script>
-<script src="./graph.js?v=1.2.1"></script>
-<script src="./keys.js?v=1.2.1"></script>
+<script src="./protocol.js?v=1.2.2"></script>
+<script src="./qr.js?v=1.2.2"></script>
+<script src="./scan.js?v=1.2.2"></script>
+<script src="./erase.js?v=1.2.2"></script>
+<script src="./crop.js?v=1.2.2"></script>
+<script src="./restore.js?v=1.2.2"></script>
+<script src="./gemini.js?v=1.2.2"></script>
+<script src="./words.js?v=1.2.2"></script>
+<script src="./history.js?v=1.2.2"></script>
+<script src="./math.js?v=1.2.2"></script>
+<script src="./graph.js?v=1.2.2"></script>
+<script src="./keys.js?v=1.2.2"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.2.1";
+  const APP_VERSION = "1.2.2";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1665,6 +1676,7 @@ compose : 구성하다"></textarea>
     const title = String(opts.title || "").trim();
     const body = String(opts.body || "").trim();
     const hint = String(opts.hint || "").trim();
+    const answer = String(opts.answer || "").trim();   // 맨 아래 '정답' 블록(기본은 비어 있음)
     const fsize = opts.fsize || 18;
     const rounds = !!opts.rounds;
     const cutline = !!opts.cutline;
@@ -1676,11 +1688,15 @@ compose : 구성하다"></textarea>
     const titleFont = `800 ${titleFsize}px Pretendard, sans-serif`;
     const hintFsize = Math.max(13, fsize - 2);
     const hintFont = `500 ${hintFsize}px Pretendard, sans-serif`;
+    const ansFsize = Math.max(11, fsize - 5);
+    const ansFont = `600 ${ansFsize}px Pretendard, sans-serif`;
     const lineH = Math.round(fsize * 1.45);
     const hintLineH = Math.round(hintFsize * 1.5);
+    const ansLineH = Math.round(ansFsize * 1.45);
 
     const bodyLines = body ? richLines(body, maxW, fsize, 600) : [];
     const hintLines = hint ? richLines(hint, maxW, hintFsize, 500) : [];
+    const ansLines = answer ? richLines(answer, maxW, ansFsize, 600) : [];
     const titleLines = title ? richLines(title, maxW, titleFsize, 800) : [];
     const titleLineH = Math.round(fsize * 1.25);
     const roundH = rounds ? 19 : 0;
@@ -1698,6 +1714,10 @@ compose : 구성하다"></textarea>
     if (hintLines.length) {
       h += 18 + 14;
       for (const ln of hintLines) h += richHeight(ln, hintFsize, hintLineH);
+    }
+    if (ansLines.length) {
+      h += 16 + 12;
+      for (const ln of ansLines) h += richHeight(ln, ansFsize, ansLineH);
     }
     if (cutline) h += 26;
     h = Math.max(h, 96);
@@ -1742,6 +1762,18 @@ compose : 구성하다"></textarea>
       for (const ln of hintLines) {
         drawRichLine(ln, pad, y, hintFsize, hintFont);
         y += richHeight(ln, hintFsize, hintLineH);
+      }
+    }
+    if (ansLines.length) {
+      y += 4;
+      dashedLine(pad, y, WIDTH - pad);
+      y += 10;
+      ctx.font = "800 10px Pretendard, sans-serif";
+      ctx.fillText("정답", pad, y);
+      y += 12;
+      for (const ln of ansLines) {
+        drawRichLine(ln, pad, y, ansFsize, ansFont);
+        y += richHeight(ln, ansFsize, ansLineH);
       }
     }
     if (cutline) drawCutLine(h - 20);
@@ -1858,6 +1890,9 @@ compose : 구성하다"></textarea>
   }
 
   let aiMode = "reformat";
+  /* 유사 변형 출제(v1.2.2): "variant" = 숫자를 바꿔 새로 출제(기본), "origin" = 사진 그대로 옮기기(기존 동작) */
+  const OUTMODE_KEY = "c15_ai_outmode";
+  let aiOutMode = loadPref(OUTMODE_KEY, "variant") === "origin" ? "origin" : "variant";
   let restoreResultCanvas = null;   // AI 이미지 복원 결과(384px 흑백 라벨)
   const WORDS = window.C15Words;
   let wordStyle = loadPref("c15_word_style", "list") === "cards" ? "cards" : "list";
@@ -1940,6 +1975,9 @@ compose : 구성하다"></textarea>
     const wantHint = $("#ai-hint-on").checked;
     const hint = wantHint ? $("#ai-hint").value.trim() : "";
     const extra = aiExtraOpts();
+    /* 정답는 변형 출제에서만, 체크했을 때만 라벨 맨 아래에 작게 들어간다(기본은 화면 확인용) */
+    const wantAnswer = aiMode === "reformat" && aiOutMode === "variant" && $("#ai-answer-on").checked;
+    const answer = wantAnswer ? $("#ai-answer").value.trim() : "";
 
     if (aiMode === "restore") {
       if (restoreResultCanvas) composeOverlayLabel(restoreResultCanvas, hint, title, extra);
@@ -1955,8 +1993,8 @@ compose : 구성하다"></textarea>
       return;
     }
     const figure = aiFigureCanvas();
-    if (!problem && !hint && !figure) { drawEmptyForTab("ai"); return; }
-    composeTextLabel({ title, body: problem, hint, fsize: 17, figure, ...extra });
+    if (!problem && !hint && !figure && !answer) { drawEmptyForTab("ai"); return; }
+    composeTextLabel({ title, body: problem, hint, answer, fsize: 17, figure, ...extra });
   }
 
   function renderImageLabel() {
@@ -2241,10 +2279,31 @@ compose : 구성하다"></textarea>
     renderAiLabel();
   });
 
-  ["#ai-problem", "#ai-hint", "#ai-title"].forEach((sel) => {
+  /* 출제 모드: 유사 변형(기본) / 원본 그대로. 마지막 선택을 기기에 기억해 둔다. */
+  function applyOutModeUi() {
+    applyAiModeUi();
+  }
+
+  function setOutMode(mode, save) {
+    aiOutMode = mode === "origin" ? "origin" : "variant";
+    if (save !== false) savePref(OUTMODE_KEY, aiOutMode);
+    $$("#ai-outmode-seg button").forEach((x) => x.classList.toggle("on", x.dataset.outmode === aiOutMode));
+    applyOutModeUi();
+    if (activeTab === "ai") renderAiLabel();
+  }
+
+  $("#ai-outmode-seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-outmode]");
+    if (!b) return;
+    setOutMode(b.dataset.outmode);
+  });
+
+  ["#ai-problem", "#ai-hint", "#ai-answer", "#ai-title"].forEach((sel) => {
+    if (!$(sel)) return;
     $(sel).addEventListener("input", () => { if (activeTab === "ai") renderAiLabel(); });
   });
   $("#ai-hint-on").addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
+  if ($("#ai-answer-on")) $("#ai-answer-on").addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
   ["#ai-rounds", "#ai-cutline"].forEach((sel) => {
     $(sel).addEventListener("change", () => { if (activeTab === "ai") renderAiLabel(); });
   });
@@ -2323,11 +2382,15 @@ compose : 구성하다"></textarea>
       return;
     }
     const hintOnly = aiMode === "overlay";
-    const prompt = GEM.buildPrompt({ hintOnly, includeHint: $("#ai-hint-on").checked });
+    const variant = !hintOnly && aiOutMode === "variant";
+    const prompt = GEM.buildPrompt({ hintOnly, variant, includeHint: $("#ai-hint-on").checked });
     btnGenerate.disabled = true;
     const old = btnGenerate.textContent;
     btnGenerate.textContent = "AI가 읽는 중…";
-    setGenStatus(hintOnly ? "사진을 보고 짧은 힌트를 만드는 중… (5~15초)" : "사진에서 인쇄된 문제만 읽는 중… (5~15초)");
+    setGenStatus(
+      hintOnly ? "사진을 보고 짧은 힌트를 만드는 중… (5~15초)"
+        : variant ? "숫자를 바꾼 새 문제를 만들고 검산하는 중… (10~25초)"
+          : "사진에서 인쇄된 문제만 읽는 중… (5~15초)");
 
     try {
       const r = await GEM.requestWithFallback({
@@ -2344,12 +2407,17 @@ compose : 구성하다"></textarea>
       } else {
         if (r.problem) $("#ai-problem").value = r.problem;
         if ($("#ai-hint-on").checked) $("#ai-hint").value = r.hint || "";
+        if (variant) {
+          $("#ai-answer").value = r.answer || "";
+          $("#ai-check-line").textContent = r.check ? "검산: " + r.check : "";
+        }
         setAiDiagram(r.diagram);
       }
       renderAiLabel();
       const note = r.parsed ? "" : " · JSON이 아니라 글 그대로 넣었어. 다듬어서 써.";
       const figNote = r.diagram && aiDiagram ? " · 그래프·도형도 그렸어" : "";
-      setGenStatus(`정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${note}${figNote}`, r.parsed ? "ok" : "");
+      const varNote = variant ? (r.answer ? " · 새 숫자로 출제" : " · 정답이 비어 있어(한 번 더 돌려 봐)") : "";
+      setGenStatus(`정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${varNote}${note}${figNote}`, r.parsed ? "ok" : "");
     } catch (e) {
       setGenStatus(e && e.message ? e.message : String(e), "err");
     } finally {
@@ -2768,6 +2836,26 @@ compose : 구성하다"></textarea>
     $("#ai-hint-on").parentElement.hidden = words;
     const hintField = $("#ai-hint").closest(".field");
     if (hintField) hintField.hidden = words;
+
+    /* 출제 모드(유사 변형 / 원본 그대로)는 '문제 재조판'에서만 의미가 있다 */
+    const outShow = !restore && !words && aiMode === "reformat";
+    const outSeg = $("#ai-outmode-seg");
+    if (outSeg) outSeg.hidden = !outShow;
+    const outNote = $("#ai-outmode-note");
+    if (outNote) {
+      outNote.hidden = !outShow;
+      outNote.innerHTML = aiOutMode === "variant"
+        ? "사진 속 <b>유형은 그대로</b>, 숫자·조건만 바꾼 <b>새 문제</b>를 내고 정답까지 같이 만들어."
+        : "사진에 인쇄된 문제를 <b>그대로</b> 옮깁니다(기존 동작).";
+    }
+    const ansField = $("#ai-answer-field");
+    if (ansField) ansField.hidden = !(outShow && aiOutMode === "variant");
+    const probLabel = $("#ai-problem-field label");
+    if (probLabel) {
+      probLabel.textContent = aiOutMode === "variant"
+        ? "변형 문제 (출력 전에 고쳐 쓸 수 있어)"
+        : "문제 (출력 전에 고쳐 쓸 수 있어)";
+    }
     updateFigureToggle();
     if (words) { renderAiWordsLabel(); return; }
     if (!restore) return;
@@ -2886,6 +2974,7 @@ compose : 구성하다"></textarea>
 
   refreshPaidKeyStatus();
   updateUsageText();
+  setOutMode(aiOutMode, false);   // 저장된 출제 모드로 세그·정답 칸 맞추기(처음엔 저장하지 않음)
   applyAiModeUi();
   applyKeyPanelVisibility();
   offerRepoBackupOnEmptyDevice();

@@ -24,24 +24,69 @@
     "- 힌트는 20자 이내 핵심 한 줄. 첫 식이나 키워드 하나만 짚고 정답은 쓰지 마. (라벨 세로 길이를 줄이는 용도)"
   ];
 
-  /* 그래프·도형 설계도 규칙 — AI 가 SVG 픽셀을 그리지 않고 수학 좌표만 정하게 한다 */
+  /* 유사 변형 출제 규칙 (v1.2.2) — 개념·유형은 그대로, 숫자·조건만 '말이 되는' 새 값으로.
+   *  핵심: 숫자를 먼저 바꾸지 말고 정답을 먼저 정한 뒤 조건을 역산하고, 출력 전에 스스로 검산한다. */
+  const VARIANT_RULES = [
+    "너는 한국 중·고등 수학 문제를 새로 출제하는 수학 선생님이야. 사진은 참고할 원본 문제야.",
+    "원본 문제의 핵심 개념·유형·구조(소문항 구성, 구하는 대상, 풀이 흐름, 난이도)는 그대로 두고, 문제에 나오는 숫자와 조건만 바꾼 새로운 유사 문제 하나를 만들어.",
+    "원본 문장을 그대로 베끼지 말고 바꾼 숫자로 다시 써.",
+    "[가장 중요] 숫자를 먼저 바꾸지 말고, 정답부터 정한 뒤 조건 숫자를 역산해:",
+    "1) 새 문제의 정답을 깔끔한 값(정수, 기약분수, 2√3 같은 간단한 근호, 짧은 다항식)으로 먼저 정해.",
+    "2) 그 정답이 실제로 나오도록 거꾸로 계산해 조건 숫자를 정해. (예: 답이 5인 직각삼각형 → 3·4·5, 답이 13 → 5·12·13)",
+    "3) 출력 전에 아래를 스스로 검산하고, 하나라도 어긋나면 숫자를 다시 골라. 검산을 건너뛰고 출력하지 마.",
+    "   - 도형: 삼각부등식(두 변의 합 > 나머지 한 변), 세 내각의 합 180°, 직각삼각형이면 a²+b²=c², 닮음·평행·접선·원주각 조건 성립, 모든 길이와 각 > 0(각 < 180°).",
+    "   - 방정식·부등식: 판별식 D ≥ 0(실근 존재), 근이 정수·유리수로 떨어지는지, 분모 ≠ 0, 정의역 조건, 정수해의 개수가 발문과 일치.",
+    "   - 함수·그래프: 교점·절편이 실수로 존재, 최대·최소가 정의역 안에서 실제로 생김, 꼭짓점·교점 좌표가 정수 범위.",
+    "   - 확률·경우의 수: 확률은 0과 1 사이, 경우의 수는 자연수, nCr·nPr 은 n ≥ r.",
+    "   - 원·입체: 반지름·높이 > 0, π 는 기호 그대로 두고 계산은 깔끔하게.",
+    "4) 원본과 똑같은 숫자를 그대로 쓰면 안 돼. 주어진 값을 최소 한 개, 가능하면 대부분 같은 유형의 다른 값으로 바꿔.",
+    "5) 발문 형식(구하시오, 옳은 것은?, 값을 모두 구하시오)과 소문항 (1)(2) 구조는 원본 그대로 유지해.",
+    "6) 라벨 폭이 좁으니 새 문제는 2~5줄, 한 줄 20자 안팎으로 짧게. 소수·복잡한 제곱근보다 정수 위주로.",
+    "7) 사진의 손글씨 풀이·동그라미·채점 표시는 무시하고 인쇄된 문제만 참고해.",
+    "8) 사진이 흐려 유형을 확신할 수 없으면 억지로 만들지 말고, 읽은 그대로를 problem 에 넣고 answer 에 \"확인 필요\"라고 써.",
+    "9) 수식은 한 줄 텍스트로: 위첨자는 ^ (x^2), 루트는 √, 분수는 (a)/(b), 부등호는 ≤ ≥.",
+    "10) 문제 번호와 배점이 원본에 있으면 새 문제에도 같은 번호로 붙여."
+  ];
+
+  /* 그래프·도형 설계도 규칙 — AI 가 SVG 픽셀을 그리지 않고 수학 좌표만 정하게 한다.
+   *  형식(DIAGRAM_SPEC·DIAGRAM_TAIL)은 두 모드가 함께 쓰고, 내용 규칙만 모드별로 다르다. */
+  const DIAGRAM_SPEC = [
+    "- diagram.type 은 \"graph\" 또는 \"geometry\".",
+    "- graph: xRange·yRange 는 문제에 보이는 범위 [최소, 최대] 정수. functions 는 [{\"expr\":\"x^2-4\",\"label\":\"y=x^2-4\"}] 처럼 x 하나만 쓰는 식.",
+    "  expr 에 쓸 수 있는 것: 숫자, x, + - * / ^, 괄호, sin·cos·tan·asin·acos·atan·sqrt·abs·ln·log·exp, pi·e. 함수 이름은 괄호와 함께(sqrt(x)).",
+    "- graph 의 점근선은 asymptotes: [{\"type\":\"vertical\"|\"horizontal\",\"value\":2}], 점은 points: [{\"x\":1,\"y\":-3,\"label\":\"A\"}], 글씨는 labels: [{\"x\":0,\"y\":2,\"text\":\"y=2x\"}].",
+    "- geometry: points·segments([{\"x1\":0,\"y1\":0,\"x2\":4,\"y2\":0}])·lines·circles([{\"cx\":0,\"cy\":0,\"r\":3,\"label\":\"O\"}])·polygons([{\"points\":[[0,0],[4,0],[0,3]]}])·labels 를 써."
+  ];
+  const DIAGRAM_TAIL = [
+    "- sourceBox: 사진에서 그 그림 부분만 [x, y, w, h] 0~1 비율(왼쪽 위 기준)로 알려 줘. 예: {\"x\":0.1,\"y\":0.4,\"w\":0.8,\"h\":0.35}.",
+    "- 그림은 384px 폭 흑백 라벨에 인쇄돼. 선은 4개 이하, 글자는 짧게, 문제에 없는 요소는 만들지 마."
+  ];
+
   const DIAGRAM_RULES = [
     "그림(그래프·도형) 규칙:",
     "- 문제에 좌표평면 그래프나 도형이 있으면 diagram 객체를 만들어. 그림이 없으면 \"diagram\": null.",
-    "- diagram.type 은 \"graph\" 또는 \"geometry\".",
+    ...DIAGRAM_SPEC,
     "- 원본 문제 그림을 사실상 그대로 베껴 오는 수준으로만 옮겨. 보기 좋게 다시 그리거나 없는 요소를 보충하지 마.",
     "- 정답 스포일러 절대 금지: 원본 사진의 문제 그림에 실제로 인쇄된 라벨, 점 이름(A, B 등), 식, 길이만 그대로 옮겨 적고, 문제를 직접 풀거나 정답/미지수 값을 임의로 계산해서 diagram에 채워 넣지 마.",
     "- 문제에서 구하라고 요구하는 미지수나 좌표(예: 교점 좌표, 선분 길이, 각도 등)는 원본에 점 이름(A, B 등)이나 미지수 기호로만 되어 있으면 점 이름만 표시하고, 계산한 숫자 값을 절대 라벨이나 점에 넣지 마.",
     "  (points 의 x·y 는 그림에서 점을 놓을 자리를 잡는 내부 값이라 화면에 숫자로 인쇄되지 않는다. 위치를 맞추려면 정확히 넣어도 되고, label·labels 의 text 처럼 눈에 보이는 글자에만 계산한 값을 쓰지 마.)",
-    "- graph: xRange·yRange 는 문제에 보이는 범위 [최소, 최대] 정수. functions 는 [{\"expr\":\"x^2-4\",\"label\":\"y=x^2-4\"}] 처럼 x 하나만 쓰는 식.",
-    "  expr 에 쓸 수 있는 것: 숫자, x, + - * / ^, 괄호, sin·cos·tan·asin·acos·atan·sqrt·abs·ln·log·exp, pi·e. 함수 이름은 괄호와 함께(sqrt(x)).",
-    "- graph 의 점근선은 asymptotes: [{\"type\":\"vertical\"|\"horizontal\",\"value\":2}], 점은 points: [{\"x\":1,\"y\":-3,\"label\":\"A\"}], 글씨는 labels: [{\"x\":0,\"y\":2,\"text\":\"y=2x\"}].",
-    "- geometry: points·segments([{\"x1\":0,\"y1\":0,\"x2\":4,\"y2\":0}])·lines·circles([{\"cx\":0,\"cy\":0,\"r\":3,\"label\":\"O\"}])·polygons([{\"points\":[[0,0],[4,0],[0,3]]}])·labels 를 써.",
     "- 좌표는 문제 그림의 눈금을 그대로 따라. 범위·비율은 그림에 보이는 대로.",
     "- 원본에 모눈이나 눈금 숫자가 인쇄되어 있지 않으면 showGrid: false, showTicks: false 로 설정하고, 원본에 없는 임의의 눈금 숫자나 선을 추가하지 마.",
     "- showTicks 는 원본 문제 그림의 축에 눈금 숫자가 실제로 인쇄되어 있을 때만 true. 기본은 false(눈금 숫자 없이 축 화살표·원점 O·x/y 만).",
-    "- sourceBox: 사진에서 그 그림 부분만 [x, y, w, h] 0~1 비율(왼쪽 위 기준)로 알려 줘. 예: {\"x\":0.1,\"y\":0.4,\"w\":0.8,\"h\":0.35}.",
-    "- 그림은 384px 폭 흑백 라벨에 인쇄돼. 선은 4개 이하, 글자는 짧게, 문제에 없는 요소는 만들지 마."
+    ...DIAGRAM_TAIL
+  ];
+
+  /* 유사 변형 모드 그림: 원본을 베끼지 않고 '바꾼 숫자'로 다시 그린다 */
+  const VARIANT_DIAGRAM_RULES = [
+    "그림(그래프·도형) 규칙 — 새 문제의 수치로 그려:",
+    "- 문제에 좌표평면 그래프나 도형이 있으면 새 문제의 숫자에 맞춰 diagram 객체를 만들어. 그림이 없으면 \"diagram\": null.",
+    "- 원본 사진 그림을 그대로 베끼지 말고 바꾼 숫자로 다시 그려. 그림 속 숫자와 새 문제 본문의 숫자는 반드시 같아야 해.",
+    "- 그림에는 새 문제의 조건(주어진 길이·각·식)만 적어. 정답으로 구하는 값(미지수·교점 좌표·넓이·길이)은 그림이나 라벨에 넣지 마. 정답 스포일러 금지.",
+    "- 다만 원본이 조건 값을 그림 위에 적어 둔 문제(예: 변 옆의 6, 8)라면 새 조건 값도 같은 자리에 적어.",
+    ...DIAGRAM_SPEC,
+    "- 좌표는 새 문제의 조건이 자연스럽게 보이는 범위로 잡고, 정수 눈금에 맞춰.",
+    "- 새 문제에서 눈금 숫자를 읽어야 하면 showTicks: true, 필요 없으면 showTicks: false. 모눈이 필요 없으면 showGrid: false.",
+    ...DIAGRAM_TAIL
   ];
 
   function outputRule(includeHint) {
@@ -53,16 +98,29 @@
     ];
   }
 
-  function problemPrompt(includeHint) {
-    const lines = PROBLEM_RULES.slice();
+  /* 유사 변형 출제는 정답·검산 필드가 하나 더 붙는다 */
+  function variantOutputRule(includeHint) {
+    return [
+      "- 출력은 아래 형식의 JSON 객체 하나만. 설명·코드블록 없이 JSON 만.",
+      "- answer 는 새 문제의 정답(소문항이 있으면 \"(1) 12 (2) 3/4\" 처럼), check 는 검산 한 줄(예: 3²+4²=5², 세 변 3·4·5 삼각부등식 OK).",
+      includeHint
+        ? '{"problem": "새 문제", "hint": "20자 이내 한 줄 힌트", "answer": "정답", "check": "검산 한 줄", "diagram": null}'
+        : '{"problem": "새 문제", "hint": "", "answer": "정답", "check": "검산 한 줄", "diagram": null}'
+    ];
+  }
+
+  /** 문제 프롬프트 — variant=true 면 '유사 변형 출제', 아니면 기존 '원본 그대로' */
+  function problemPrompt(includeHint, variant) {
+    const lines = variant ? VARIANT_RULES.slice() : PROBLEM_RULES.slice();
     if (includeHint !== false) for (const l of HINT_RULE) lines.push(l);
-    for (const l of DIAGRAM_RULES) lines.push(l);
-    for (const l of outputRule(includeHint !== false)) lines.push(l);
+    for (const l of (variant ? VARIANT_DIAGRAM_RULES : DIAGRAM_RULES)) lines.push(l);
+    for (const l of (variant ? variantOutputRule(includeHint !== false) : outputRule(includeHint !== false))) lines.push(l);
     return lines.join("\n");
   }
 
   /* 바깥에서 보던 이름은 그대로 둔다(테스트·다른 코드가 쓴다) */
-  const PROBLEM_PROMPT = problemPrompt(true);
+  const PROBLEM_PROMPT = problemPrompt(true, false);
+  const VARIANT_PROMPT = problemPrompt(true, true);
 
   const WORDS_PROMPT = [
     "이 사진은 영어 단어장(단어와 뜻이 적힌 시험지·노트)이야.",
@@ -85,7 +143,7 @@
         '{"hint": "20자 이내 한 줄 힌트"}'
       ].join("\n");
     }
-    return problemPrompt(o.includeHint !== false);
+    return problemPrompt(o.includeHint !== false, !!o.variant);
   }
 
   function makeBody(opts) {
@@ -167,15 +225,20 @@
         const obj = JSON.parse(jsonSrc);
         const problem = String(obj.problem || obj.문제 || obj.question || "").trim();
         const hint = String(obj.hint || obj.힌트 || "").trim();
+        // 유사 변형 출제(v1.2.2): 정답·검산은 라벨이 아니라 화면에서 확인하는 값
+        const answer = String(obj.answer || obj.정답 || obj.답 || "").trim();
+        const check = String(obj.check || obj.검산 || "").trim();
         const diagram = obj.diagram !== undefined ? obj.diagram
           : (obj.그림 !== undefined ? obj.그림
             : (obj.figure !== undefined ? obj.figure : null));
-        if (problem || hint || diagram) return { problem, hint, diagram: diagram || null, parsed: true };
+        if (problem || hint || diagram || answer) {
+          return { problem, hint, answer, check, diagram: diagram || null, parsed: true };
+        }
       } catch { /* 아래 폴백 */ }
     }
     // 코드펜스만 벗겨 낸 평문
     const plain = raw.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
-    return { problem: plain, hint: "", diagram: null, parsed: false };
+    return { problem: plain, hint: "", answer: "", check: "", diagram: null, parsed: false };
   }
 
   /**
@@ -325,6 +388,7 @@
 
   root.C15Gemini = {
     API_BASE, DEFAULT_MODEL, MODELS,
+    PROBLEM_PROMPT, VARIANT_PROMPT,
     buildPrompt, makeBody, endpoint, extractText, firstJsonObject,
     parseResult, parseWordsResult, errorMessage, isModelError, request, requestWithFallback
   };

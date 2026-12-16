@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.2.1"
-CACHE = "c15-printer-v22"
+VERSION = "1.2.2"
+CACHE = "c15-printer-v23"
 
 JS_BOOT = r"""
 var __out = [];
@@ -553,6 +553,35 @@ JS_TESTS = r"""
   check("프롬프트: 힌트 제외", !/힌트는 1~2줄/.test(promptNoHint), promptNoHint.slice(-40));
   check("프롬프트: 힌트만 모드", /힌트/.test(G.buildPrompt({ hintOnly: true })) && !/problem/.test(G.buildPrompt({ hintOnly: true })));
 
+  /* ---------------- 유사 변형 출제 프롬프트 (v1.2.2) ---------------- */
+  var vprompt = G.buildPrompt({ variant: true });
+  check("변형 프롬프트: 개념·유형 유지 + 숫자·조건 변경", /개념/.test(vprompt) && /유형/.test(vprompt) &&
+    /숫자와 조건만 바꾼/.test(vprompt), vprompt.slice(0, 60));
+  check("변형 프롬프트: 정답 먼저 정하고 역산", /정답부터 정한 뒤/.test(vprompt) && /역산/.test(vprompt) &&
+    /깔끔한 값/.test(vprompt));
+  check("변형 프롬프트: 도형 검산(삼각부등식·180°·피타고라스)",
+    /삼각부등식/.test(vprompt) && /180°/.test(vprompt) && /a²\+b²=c²/.test(vprompt));
+  check("변형 프롬프트: 방정식 검산(판별식·실근·분모)",
+    /판별식 D ≥ 0/.test(vprompt) && /실근/.test(vprompt) && /분모 ≠ 0/.test(vprompt));
+  check("변형 프롬프트: 확률·경우의 수 검산", /확률은 0과 1 사이/.test(vprompt) && /nCr/.test(vprompt));
+  check("변형 프롬프트: 스스로 검산 후 출력", /검산하고/.test(vprompt) && /다시 골라/.test(vprompt) &&
+    /건너뛰고 출력하지 마/.test(vprompt));
+  check("변형 프롬프트: 원본과 다른 숫자 요구", /똑같은 숫자를 그대로 쓰면 안 돼/.test(vprompt));
+  check("변형 프롬프트: 소문항·발문 구조 유지", /\(1\)\(2\)/.test(vprompt) && /구하시오/.test(vprompt));
+  check("변형 프롬프트: 정답·검산 JSON 필드", /\{"problem": "새 문제"/.test(vprompt) && /"answer"/.test(vprompt) &&
+    /"check"/.test(vprompt));
+  check("변형 프롬프트: 힌트 20자 이내 + 정답 비공개", /20자 이내/.test(vprompt) && /정답은 쓰지 마/.test(vprompt));
+  check("변형 프롬프트: diagram 은 새 수치로", /그림\(그래프·도형\) 규칙 — 새 문제의 수치로 그려/.test(vprompt) &&
+    /diagram 객체를 만들어/.test(vprompt) && /바꾼 숫자로 다시 그려/.test(vprompt));
+  check("변형 프롬프트: 그림 속 정답 노출 금지", /정답 스포일러 금지/.test(vprompt) && /조건\(주어진 길이·각·식\)만/.test(vprompt));
+  check("변형 프롬프트: sourceBox 유지", /sourceBox/.test(vprompt) && /384px 폭 흑백 라벨/.test(vprompt));
+  check("변형 프롬프트: 힌트 끄면 힌트 규칙 없음", !/20자 이내/.test(G.buildPrompt({ variant: true, includeHint: false })));
+  check("원본 프롬프트는 기존 그대로(역산·새 문제 없음)",
+    !/역산/.test(prompt) && !/새 문제/.test(prompt) && /정답 스포일러 절대 금지/.test(prompt) &&
+    /사실상 그대로 베껴/.test(prompt));
+  check("VARIANT_PROMPT 상수 노출", typeof G.VARIANT_PROMPT === "string" && G.VARIANT_PROMPT === vprompt &&
+    typeof G.PROBLEM_PROMPT === "string" && G.PROBLEM_PROMPT === prompt);
+
   var body = G.makeBody({ prompt: "p", imageBase64: "QUJD", mime: "image/png" });
   check("요청 본문 inline_data", body.contents[0].parts[1].inline_data.data === "QUJD" && body.contents[0].parts[1].inline_data.mime_type === "image/png");
   check("요청 본문 JSON 응답 모드", body.generationConfig.responseMimeType === "application/json");
@@ -567,6 +596,16 @@ JS_TESTS = r"""
 
   var fenced = G.parseResult("```json\n{\"problem\": \"x^2=4\", \"hint\": \"인수분해\"}\n```");
   check("코드펜스 JSON 파싱", fenced.parsed && fenced.problem === "x^2=4" && fenced.hint === "인수분해");
+  var vparsed = G.parseResult('{"problem":"세 변이 9, 12, 15인 직각삼각형","hint":"9²+12²","answer":"15","check":"9²+12²=15²","diagram":null}');
+  check("parseResult: 정답·검산 읽기", vparsed.answer === "15" && vparsed.check === "9²+12²=15²" && vparsed.parsed === true,
+    JSON.stringify([vparsed.answer, vparsed.check]));
+  check("parseResult: 한글 키(정답·검산)", G.parseResult('{"problem":"p","정답":"3/4","검산":"분모≠0"}').answer === "3/4" &&
+    G.parseResult('{"problem":"p","정답":"3/4","검산":"분모≠0"}').check === "분모≠0");
+  check("parseResult: 정답만 있어도 파싱", G.parseResult('{"answer":"7"}').parsed === true && G.parseResult('{"answer":"7"}').problem === "");
+  var vplain = G.parseResult("그냥 글");
+  check("평문 폴백: 정답·검산 빈 값", vplain.answer === "" && vplain.check === "" && vplain.parsed === false);
+  check("기존 문제 파싱은 정답 없이도 동작", G.parseResult('{"problem":"a+b","hint":"합"}').answer === "" &&
+    G.parseResult('{"problem":"a+b","hint":"합"}').problem === "a+b");
   var noisy = G.parseResult("좋아요, 결과입니다:\n{\"problem\":\"a+b\",\"hint\":\"합\"} 감사합니다");
   check("앞뒤 설명 섞인 JSON", noisy.parsed && noisy.problem === "a+b");
   var braceInString = G.parseResult('{"problem":"집합 {1,2}의 원소","hint":"개수"}');
@@ -1543,6 +1582,7 @@ def file_checks(results):
     restore_js = (ROOT / "restore.js").read_text(encoding="utf-8")
     scan_js = (ROOT / "scan.js").read_text(encoding="utf-8")
     gemini_js = (ROOT / "gemini.js").read_text(encoding="utf-8")
+    variant_js = gemini_js   # v1.2.2 유사 변형 출제 프롬프트도 gemini.js 안에 있다
     words_js = (ROOT / "words.js").read_text(encoding="utf-8")
     math_js = (ROOT / "math.js").read_text(encoding="utf-8")
     graph_js = (ROOT / "graph.js").read_text(encoding="utf-8")
@@ -1762,6 +1802,47 @@ def file_checks(results):
                     "bp.hidden = v.backup.hidden" in html and "if (v.backup.open) bp.open = true" in html, ""))
     results.append(("?backup=1 일회성 안내 문구", 'id="keys-mode-note"' in html and "?backup=1" in html and
                     "scrollToKeysBackup" in html, ""))
+
+    # v1.2.2 유사 변형 출제
+    results.append(("출제 모드 세그(유사 변형 / 원본 그대로)", 'id="ai-outmode-seg"' in html and
+                    'data-outmode="variant"' in html and 'data-outmode="origin"' in html and
+                    "유사 변형 출제" in html and "원본 그대로" in html, ""))
+    results.append(("출제 모드 기본 = 유사 변형", 'data-outmode="variant" class="on"' in html and
+                    'loadPref(OUTMODE_KEY, "variant")' in html, ""))
+    results.append(("출제 모드 기기 기억(localStorage)", 'const OUTMODE_KEY = "c15_ai_outmode"' in html and
+                    "savePref(OUTMODE_KEY, aiOutMode)" in html and "setOutMode(aiOutMode, false)" in html, ""))
+    results.append(("출제 모드 → Gemini variant 전달", "const variant = !hintOnly && aiOutMode === \"variant\"" in html and
+                    "GEM.buildPrompt({ hintOnly, variant, includeHint" in html, ""))
+    results.append(("출제 모드 안내 문구(모드별)", 'id="ai-outmode-note"' in html and
+                    "유형은 그대로" in html and "그대로</b> 옮깁니다" in html, ""))
+    results.append(("출제 모드·정답 칸은 재조판에서만", "const outShow = !restore && !words && aiMode === \"reformat\"" in html and
+                    'ansField.hidden = !(outShow && aiOutMode === "variant")' in html and
+                    "outSeg.hidden = !outShow" in html, ""))
+    results.append(("정답 칸·검산 줄 UI", 'id="ai-answer"' in html and 'id="ai-check-line"' in html and
+                    'id="ai-answer-field"' in html, ""))
+    results.append(("정답은 기본 라벨에 안 찍힘(스포일러)", '<input id="ai-answer-on" type="checkbox">' in html and
+                    'id="ai-answer-on" type="checkbox" checked' not in html and "정답을 라벨 맨 아래 작게 인쇄" in html, ""))
+    results.append(("정답 입력 시 미리보기 갱신", '"#ai-answer", "#ai-title"' in html and
+                    'if ($("#ai-answer-on")) $("#ai-answer-on").addEventListener("change"' in html, ""))
+    results.append(("정답을 라벨에 그리기(작은 글씨)", "const answer = String(opts.answer" in html and
+                    "const ansLines = answer ? richLines(answer, maxW, ansFsize, 600) : [];" in html and
+                    'ctx.fillText("정답", pad, y)' in html, ""))
+    results.append(("정답은 변형 모드·체크 시에만 라벨로", 'aiMode === "reformat" && aiOutMode === "variant" && $("#ai-answer-on").checked' in html and
+                    'composeTextLabel({ title, body: problem, hint, answer, fsize: 17, figure, ...extra })' in html, ""))
+    results.append(("응답의 정답·검산을 화면에", 'if (variant) {' in html and '$("#ai-answer").value = r.answer || ""' in html and
+                    '"검산: " + r.check' in html, ""))
+    results.append(("변형 출제 진행 문구", "숫자를 바꾼 새 문제를 만들고 검산하는 중" in html and "새 숫자로 출제" in html, ""))
+    results.append(("변형 프롬프트 규칙(gemini.js)", "const VARIANT_RULES" in variant_js and
+                    "VARIANT_DIAGRAM_RULES" in variant_js and "variantOutputRule" in variant_js and
+                    "VARIANT_PROMPT" in variant_js, ""))
+    results.append(("변형 프롬프트 = 정답 역산·검산", "정답부터 정한 뒤" in variant_js and "삼각부등식" in variant_js and
+                    "판별식 D ≥ 0" in variant_js and "바꾼 숫자로 다시 그려" in variant_js, ""))
+    results.append(("parseResult 정답·검산 파싱", "const answer = String(obj.answer || obj.정답 || obj.답 || \"\").trim()" in variant_js and
+                    "const check = String(obj.check || obj.검산 || \"\").trim()" in variant_js and
+                    "answer, check," in variant_js, ""))
+    results.append(("원본 그대로 모드는 기존 프롬프트 유지", "problemPrompt(true, false)" in variant_js and
+                    "problemPrompt(o.includeHint !== false, !!o.variant)" in variant_js and
+                    "PROBLEM_RULES.slice()" in variant_js, ""))
 
 
 def main(ctx=None):
