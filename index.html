@@ -315,6 +315,20 @@
     image-rendering: pixelated;
   }
   .scan-preview[hidden] { display: none; }
+  /* 문제 코드(QR 스캔) 카메라 화면 */
+  .scan-video {
+    width: 100%;
+    max-width: 320px;
+    display: block;
+    margin: 10px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #000;
+  }
+  .scan-video[hidden] { display: none; }
+  #qcode-frame { display: none; }
+  #qcode-count, #qcode-meta { font-size: 11px; color: var(--muted); }
+  #qcode-card { margin-top: 10px; }
   .preview-cap { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
   .figure-row { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
   .figure-row .btn { width: 100%; }
@@ -344,7 +358,6 @@
   .thresh-row { display: flex; align-items: center; gap: 8px; }
   .thresh-row input[type="range"] { flex: 1; min-width: 0; }
   .thresh-row .btn { flex-shrink: 0; }
-  .word-style button { font-size: 12px; }
   .restore-note { font-size: 11px; line-height: 1.65; color: var(--muted); margin: 6px 2px 0; }
   .restore-note b { color: var(--text); }
   .restore-note a { color: var(--accent); }
@@ -650,11 +663,10 @@
             <option value="gemini-flash-latest">gemini-flash-latest (항상 최신 Flash)</option>
           </select>
         </div>
-        <div class="seg seg-4" id="ai-mode-seg">
+        <div class="seg seg-3" id="ai-mode-seg">
           <button data-aimode="reformat" class="on" type="button">문제 재조판</button>
           <button data-aimode="overlay" type="button">사진 + 힌트</button>
           <button data-aimode="restore" type="button">AI 이미지 복원</button>
-          <button data-aimode="words" type="button">영단어장</button>
         </div>
 
         <div id="ai-restore-panel" hidden>
@@ -685,25 +697,6 @@
         </div>
 
         <label class="check"><input id="ai-hint-on" type="checkbox" checked> 힌트 포함 (20자 한 줄)</label>
-        <div id="ai-words-panel" hidden>
-          <div class="step-head"><span class="step-no">✎</span>영단어장 정리 <small>무료 Gemini · 단어·뜻만</small></div>
-          <button id="ai-words-generate" class="btn btn-primary wide" type="button">✨ AI로 단어장 정리</button>
-          <div id="ai-words-status" class="gen-status"></div>
-          <div class="field">
-            <label for="ai-words">단어 목록 (고쳐 쓸 수 있어·한 줄에 하나)</label>
-            <textarea id="ai-words" class="short" placeholder="apple - 사과
-abandon : 버리다"></textarea>
-          </div>
-          <div class="seg word-style" id="ai-word-style-seg">
-            <button data-wstyle="list" class="on" type="button">암기 리스트형</button>
-            <button data-wstyle="cards" type="button">접는 플래시카드형</button>
-          </div>
-          <div class="btn-row">
-            <span id="ai-word-count" class="pill">0단어</span>
-            <button id="ai-words-to-text" class="btn btn-mini" type="button">직접 쓰기 &gt; 영단어로 보내기</button>
-          </div>
-          <p class="hint">사진에서 단어와 핵심 뜻만 뽑아 바로 라벨로 만들어. 오른쪽 C15 바로 인쇄를 누르면 돼.</p>
-        </div>
         <button id="ai-generate" class="btn btn-primary wide" type="button">✨ AI로 문제·힌트 정리</button>
         <button id="ai-restore-hint" class="btn wide" type="button" hidden>✨ 무료 Gemini로 힌트 만들기</button>
         <div id="ai-gen-status" class="gen-status"></div>
@@ -794,7 +787,7 @@ abandon : 버리다"></textarea>
         <div class="seg seg-3" id="text-mode-seg">
           <button data-tmode="write" class="on" type="button">텍스트</button>
           <button data-tmode="qr" type="button">QR</button>
-          <button data-tmode="words" type="button">영단어</button>
+          <button data-tmode="code" type="button">문제 코드</button>
         </div>
 
         <div id="tmode-write">
@@ -814,23 +807,47 @@ abandon : 버리다"></textarea>
           </div>
         </div>
 
-        <div id="tmode-words" hidden>
-          <div class="field">
-            <label for="txt-words">단어장 (한 줄에 하나 — <code>apple - 사과</code>, <code>abandon : 버리다</code>)</label>
-            <textarea id="txt-words" placeholder="apple - 사과
-abandon : 버리다
-compose : 구성하다"></textarea>
-          </div>
-          <div class="seg word-style" id="word-style-seg">
-            <button data-wstyle="list" class="on" type="button">암기 리스트형</button>
-            <button data-wstyle="cards" type="button">접는 플래시카드형</button>
-          </div>
+        <div id="tmode-code" hidden>
+          <div class="step-head"><span class="step-no">🔎</span>문제 코드(QR 스캔) <small>answer-plz 문제·해설 라벨</small></div>
           <div class="btn-row">
-            <span id="word-count" class="pill">0단어</span>
-            <button id="word-swap" class="btn btn-mini" type="button">단어↔뜻 바꾸기</button>
+            <button id="qcode-scan" class="btn btn-primary" type="button">📷 QR 스캔</button>
+            <button id="qcode-scan-stop" class="btn" type="button" hidden>■ 스캔 멈추기</button>
+            <label class="btn" for="qcode-file">🖼️ 사진에서 QR</label>
+            <input id="qcode-file" type="file" accept="image/*" hidden>
           </div>
-          <label class="check" style="margin-top:10px"><input id="words-cutline" type="checkbox"> 라벨 끝에 ✂ 절취선</label>
-          <p class="hint">체크박스 <b>□</b>가 단어 앞에 붙어 시험 전 회차 확인용으로도 써. 접는 카드형은 점선에서 반 접으면 뜻이 가려져.</p>
+          <video id="qcode-video" class="scan-video" playsinline muted hidden></video>
+          <canvas id="qcode-frame" hidden></canvas>
+          <div id="qcode-status" class="gen-status"></div>
+
+          <div class="field">
+            <label for="qcode-input">문항 코드 · QR 주소</label>
+            <div class="input-row">
+              <input id="qcode-input" type="text" placeholder="G-08 · LT-15 · …/answer-plz/?q=G-08" autocomplete="off" spellcheck="false">
+              <button id="qcode-load" class="btn" type="button">불러오기</button>
+            </div>
+          </div>
+
+          <div id="qcode-card" hidden>
+            <div id="qcode-meta" class="preview-cap"></div>
+            <div class="seg" id="qcode-part-seg">
+              <button data-qpart="label" class="on" type="button">해설 라벨</button>
+              <button data-qpart="question" type="button">문제 본문</button>
+            </div>
+            <div class="field">
+              <label for="qcode-title">라벨 제목</label>
+              <input id="qcode-title" type="text">
+            </div>
+            <div class="field">
+              <label for="qcode-body">라벨 내용 (고쳐 쓸 수 있어)</label>
+              <textarea id="qcode-body"></textarea>
+            </div>
+            <label class="check" id="qcode-fig-row" hidden><input id="qcode-fig" type="checkbox" checked> 도형 그림도 넣기</label>
+            <div class="range-row"><span>글자 크기</span><span id="qcode-fsize-v">18px</span></div>
+            <input id="qcode-fsize" type="range" min="15" max="30" value="18">
+            <label class="check" style="margin-top:8px"><input id="qcode-cutline" type="checkbox"> ✂ 절취선 넣기</label>
+          </div>
+
+          <p class="hint">문제 QR을 찍거나 코드를 적으면 <b>answer-plz</b>의 해설·문제를 그대로 불러와 라벨로 만들어. <b>G-…</b> 은 1권 도형 60제, <b>LT-…</b> 는 레벨테스트 30제야.</p>
         </div>
 
         <div id="tmode-qr" hidden>
@@ -938,7 +955,7 @@ compose : 구성하다"></textarea>
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.2.2</span>
+      <span class="ver-text" id="app-version">v1.2.3</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -948,21 +965,22 @@ compose : 구성하다"></textarea>
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.2.2"></script>
-<script src="./qr.js?v=1.2.2"></script>
-<script src="./scan.js?v=1.2.2"></script>
-<script src="./erase.js?v=1.2.2"></script>
-<script src="./crop.js?v=1.2.2"></script>
-<script src="./restore.js?v=1.2.2"></script>
-<script src="./gemini.js?v=1.2.2"></script>
-<script src="./words.js?v=1.2.2"></script>
-<script src="./history.js?v=1.2.2"></script>
-<script src="./math.js?v=1.2.2"></script>
-<script src="./graph.js?v=1.2.2"></script>
-<script src="./keys.js?v=1.2.2"></script>
+<script src="./protocol.js?v=1.2.3"></script>
+<script src="./qr.js?v=1.2.3"></script>
+<script src="./scan.js?v=1.2.3"></script>
+<script src="./erase.js?v=1.2.3"></script>
+<script src="./crop.js?v=1.2.3"></script>
+<script src="./restore.js?v=1.2.3"></script>
+<script src="./gemini.js?v=1.2.3"></script>
+<script src="./jsqr.js?v=1.2.3"></script>
+<script src="./qscan.js?v=1.2.3"></script>
+<script src="./history.js?v=1.2.3"></script>
+<script src="./math.js?v=1.2.3"></script>
+<script src="./graph.js?v=1.2.3"></script>
+<script src="./keys.js?v=1.2.3"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.2.2";
+  const APP_VERSION = "1.2.3";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1894,8 +1912,6 @@ compose : 구성하다"></textarea>
   const OUTMODE_KEY = "c15_ai_outmode";
   let aiOutMode = loadPref(OUTMODE_KEY, "variant") === "origin" ? "origin" : "variant";
   let restoreResultCanvas = null;   // AI 이미지 복원 결과(384px 흑백 라벨)
-  const WORDS = window.C15Words;
-  let wordStyle = loadPref("c15_word_style", "list") === "cards" ? "cards" : "list";
 
   function aiExtraOpts() {
     return {
@@ -1904,72 +1920,7 @@ compose : 구성하다"></textarea>
     };
   }
 
-  function measureText(text, font) {
-    ctx.font = font;
-    return ctx.measureText(text).width;
-  }
-
-  /** C15Words.plan() 의 그리기 명령을 384px 캔버스에 옮긴다 */
-  function drawWordPlan(plan) {
-    canvas.width = WIDTH;
-    canvas.height = Math.max(1, plan.height);
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, WIDTH, canvas.height);
-    ctx.textBaseline = "top";
-    for (const op of plan.ops) {
-      if (op.k === "text") {
-        ctx.fillStyle = "#000";
-        ctx.font = op.font;
-        ctx.textAlign = op.align || "left";
-        ctx.fillText(op.text, op.x, op.y);
-      } else if (op.k === "box") {
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 1.3;
-        ctx.strokeRect(op.x + 0.5, op.y + 0.5, op.size, op.size);
-      } else if (op.k === "dot") {
-        ctx.fillStyle = "#000";
-        const gap = op.gap || 5, len = op.len || 2;
-        for (let x = op.x0; x + len <= op.x1; x += gap + len) ctx.fillRect(x, op.y, len, 1);
-      } else if (op.k === "cut") {
-        drawCutLine(op.y);
-      }
-    }
-    ctx.textAlign = "left";
-    thresholdCanvas(150);
-    canvasPrintable = true;
-    updateDim();
-  }
-
-  /** 단어장 텍스트 → 영단어 라벨. 넣은 단어 수를 돌려준다(0이면 그린 게 없음). */
-  function composeWordsLabel(text, opts) {
-    const o = opts || {};
-    const items = WORDS.parse(text);
-    if (!items.length) return 0;
-    const plan = WORDS.plan(items, {
-      style: wordStyle,
-      width: WIDTH,
-      pad: 12,
-      title: o.title || "",
-      measure: measureText
-    });
-    if (o.cutline) {
-      plan.ops.push({ k: "cut", y: plan.height - 8 });
-      plan.height += 20;
-    }
-    drawWordPlan(plan);
-    return items.length;
-  }
-
-  function renderAiWordsLabel() {
-    const title = $("#ai-title").value.trim();
-    const n = composeWordsLabel($("#ai-words").value, { title });
-    const countEl = $("#ai-word-count");
-    if (countEl) countEl.textContent = n + "단어";
-    if (!n) drawCanvasMessage("단어장 사진을 올리고\n'AI로 단어장 정리'를 누르거나\n아래에 단어를 직접 적어 줘.");
-  }
-
   function renderAiLabel() {
-    if (aiMode === "words") { renderAiWordsLabel(); return; }
     const title = $("#ai-title").value.trim();
     const problem = $("#ai-problem").value.trim();
     const wantHint = $("#ai-hint-on").checked;
@@ -2021,11 +1972,285 @@ compose : 구성하다"></textarea>
     composeTextLabel({ title, body, hint: "", fsize: parseInt($("#txt-fsize").value, 10), rounds, cutline });
   }
 
-  function renderWordsLabel() {
-    const n = composeWordsLabel($("#txt-words").value, { cutline: $("#words-cutline").checked });
-    const countEl = $("#word-count");
-    if (countEl) countEl.textContent = n + "단어";
-    if (!n) drawCanvasMessage("단어를 한 줄에 하나씩 적어 줘.\n예) apple - 사과\n    abandon : 버리다");
+  /* ---------- 문제 코드(QR 스캔) ----------
+   * QR을 찍거나 코드(G-08 · LT-15)를 적으면 answer-plz 의 공개 데이터에서
+   * 그 문항의 해설·문제를 받아 와 바로 라벨(미리보기·C15 인쇄)로 만든다.
+   * 데이터 주소·코드 규칙은 qscan.js(C15QScan)에 있고 앱은 결과만 쓴다. */
+  const QS = window.C15QScan || null;
+  const qcodeData = {};            // 데이터 파일 캐시 {url: payload}
+  let qcodeItem = null;            // 지금 불러온 문항
+  let qcodeCode = "";              // 정규화된 코드
+  let qcodePart = "label";         // "label"(해설) | "question"(문제 원문)
+  let qcodeFigure = null;          // 도형 그림 캔버스(있으면)
+  let qcodeFigureKey = "";
+  let qcodeStream = null;          // 카메라 스트림
+  let qcodeTimer = null;           // 스캔 타이머
+  let qcodeDetector = null;        // BarcodeDetector | false
+  let qcodeScanBusy = false;
+
+  function setQcodeStatus(text, kind) {
+    const el = $("#qcode-status");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "gen-status" + (text ? " show" : "") + (kind ? " " + kind : "");
+  }
+
+  function qcodeFigureOn() {
+    const row = $("#qcode-fig-row");
+    const box = $("#qcode-fig");
+    return !!(row && !row.hidden && box && box.checked && qcodeFigure);
+  }
+
+  function renderCodeLabel() {
+    const title = $("#qcode-title").value.trim();
+    const body = $("#qcode-body").value;
+    if (!title && !body.trim()) {
+      drawCanvasMessage("문제 QR을 찍거나 문항 코드를 적으면\n여기에 라벨 미리보기가 나와.\n예) G-08 · LT-15");
+      return;
+    }
+    composeTextLabel({
+      title,
+      body,
+      hint: "",
+      fsize: parseInt($("#qcode-fsize").value, 10) || 18,
+      cutline: $("#qcode-cutline").checked,
+      figure: qcodeFigureOn() ? qcodeFigure : null
+    });
+  }
+
+  /** answer-plz 데이터 파일 → payload (한 번 받으면 기억해 둔다) */
+  async function qcodeDataset(ds) {
+    if (qcodeData[ds.url]) return qcodeData[ds.url];
+    const fetchImpl = (typeof fetch === "function" ? fetch.bind(window) : null);
+    if (!fetchImpl) throw new Error("이 브라우저에서는 데이터를 불러올 수 없어.");
+    const res = await fetchImpl(ds.url, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`데이터를 받지 못했어 (HTTP ${res.status}).`);
+    const payload = await res.json();
+    qcodeData[ds.url] = payload;
+    return payload;
+  }
+
+  /** item.figure 를 흑백 라벨에 넣을 수 있게 캔버스로 (실패하면 그림 없이) */
+  async function loadQcodeFigure(item) {
+    const src = QS && QS.figureUrl ? QS.figureUrl(item) : "";
+    if (src === qcodeFigureKey) return;
+    qcodeFigureKey = src;
+    qcodeFigure = null;
+    if (!src) return;
+    try {
+      const res = await fetch(src, { mode: "cors", cache: "force-cache" });
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const url = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsDataURL(blob);
+      });
+      const im = await loadImage(url);
+      const maxW = 348, maxH = 300;
+      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      if (!w || !h) return;
+      const s = Math.min(1, maxW / w, maxH / h);
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(w * s));
+      cv.height = Math.max(1, Math.round(h * s));
+      const g = cv.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(im, 0, 0, cv.width, cv.height);
+      qcodeFigure = cv;
+    } catch {
+      qcodeFigure = null;
+    }
+  }
+
+  /** 불러온 문항으로 제목·본문·도형 칸을 다시 채운다 */
+  function applyQcodeItem(item, code) {
+    qcodeItem = item;
+    qcodeCode = code;
+    const part = qcodePart === "question" ? "question" : "label";
+    const lab = QS.labelOf(item, code, part);
+    $("#qcode-card").hidden = false;
+    $("#qcode-title").value = lab.title;
+    $("#qcode-body").value = lab.body;
+    const figRow = $("#qcode-fig-row");
+    if (figRow) figRow.hidden = !lab.figure;
+    const meta = $("#qcode-meta");
+    if (meta) {
+      const bits = [lab.code];
+      if (item.unit) bits.push(item.unit);
+      if (lab.answer) bits.push("정답 " + lab.answer);
+      if (item.figure) bits.push("도형 있음");
+      meta.textContent = bits.join(" · ");
+    }
+    renderCodeLabel();
+    loadQcodeFigure(item).then(() => {
+      if (qcodeItem === item) renderCodeLabel();
+    });
+  }
+
+  function setQcodePart(part, silent) {
+    qcodePart = part === "question" ? "question" : "label";
+    $$("#qcode-part-seg button").forEach((b) => b.classList.toggle("on", b.dataset.qpart === qcodePart));
+    if (!qcodeItem) return;
+    const lab = QS.labelOf(qcodeItem, qcodeCode, qcodePart);
+    $("#qcode-body").value = lab.body;
+    if (!silent) renderCodeLabel();
+  }
+
+  /** 코드/QR 글자 → 문항 불러오기. 성공하면 true */
+  async function loadQcode(raw) {
+    if (!QS) { setQcodeStatus("문제 코드 기능을 불러오지 못했어. 페이지를 새로 고침해 줘.", "err"); return false; }
+    const code = QS.normalizeCode(raw);
+    if (!code) {
+      setQcodeStatus("문항 코드를 찾지 못했어. G-08 · LT-15 처럼 적거나 문제 QR을 찍어 줘.", "err");
+      return false;
+    }
+    const ds = QS.datasetFor(code);
+    if (!ds) { setQcodeStatus("그 코드는 아직 없어. G-… (1권 도형 60제) · LT-… (레벨테스트 30제)만 있어.", "err"); return false; }
+    setQcodeStatus(`${ds.label}에서 ${code}를 불러오는 중…`);
+    try {
+      const payload = await qcodeDataset(ds);
+      const item = QS.findItem(payload, code);
+      if (!item) {
+        setQcodeStatus(`${ds.label}에 ${code} 문항이 없어. 코드를 다시 확인해 줘.`, "err");
+        return false;
+      }
+      $("#qcode-input").value = code;
+      applyQcodeItem(item, code);
+      setQcodeStatus(`${code} 불러왔어 · ${ds.label}${item.summary ? " · " + item.summary : ""}`, "ok");
+      return true;
+    } catch (e) {
+      setQcodeStatus("answer-plz 데이터를 불러오지 못했어. 인터넷 연결을 확인하고 다시 눌러 줘." +
+        (e && e.message ? " (" + e.message + ")" : ""), "err");
+      return false;
+    }
+  }
+
+  /* --- QR 읽기: BarcodeDetector(안드로이드 크롬) → jsQR 폴백 --- */
+  async function qrDetector() {
+    if (qcodeDetector !== null) return qcodeDetector;
+    qcodeDetector = false;
+    try {
+      const B = window.BarcodeDetector;
+      if (typeof B === "function") {
+        const fmts = typeof B.getSupportedFormats === "function" ? await B.getSupportedFormats() : ["qr_code"];
+        if (!fmts || !fmts.length || fmts.indexOf("qr_code") >= 0) qcodeDetector = new B({ formats: ["qr_code"] });
+      }
+    } catch { qcodeDetector = false; }
+    return qcodeDetector;
+  }
+
+  async function readQrCanvas(cv) {
+    const g = cv.getContext("2d");
+    const img = g.getImageData(0, 0, cv.width, cv.height);
+    if (!QS) return "";
+    const det = await qrDetector();
+    return QS.decode(img, { detector: det || null, detectorSource: cv });
+  }
+
+  function qcodeVideoEl() { return $("#qcode-video"); }
+
+  function stopQrScan() {
+    if (qcodeTimer) { clearInterval(qcodeTimer); qcodeTimer = null; }
+    if (qcodeStream) {
+      try { qcodeStream.getTracks().forEach((t) => t.stop()); } catch { /* 이미 끝남 */ }
+      qcodeStream = null;
+    }
+    const v = qcodeVideoEl();
+    if (v) {
+      v.hidden = true;
+      try { v.pause(); } catch { /* 미지원 */ }
+      v.srcObject = null;
+    }
+    const start = $("#qcode-scan");
+    const stop = $("#qcode-scan-stop");
+    if (start) start.hidden = false;
+    if (stop) stop.hidden = true;
+    qcodeScanBusy = false;
+  }
+
+  async function startQrScan() {
+    if (qcodeStream) return true;
+    const v = qcodeVideoEl();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setQcodeStatus("이 브라우저에서는 카메라를 열 수 없어. '사진에서 QR'로 찍어 둔 사진을 골라 줘.", "err");
+      return false;
+    }
+    try {
+      qcodeStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+    } catch (e) {
+      const why = e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "권한을 거부했거나 HTTPS가 아니야" : "카메라를 열지 못했어";
+      setQcodeStatus(`${why}. '사진에서 QR'로 찍어 둔 사진을 골라 줘.`, "err");
+      return false;
+    }
+    v.srcObject = qcodeStream;
+    v.hidden = false;
+    try { await v.play(); } catch { /* 자동 재생 실패는 무시 */ }
+    $("#qcode-scan").hidden = true;
+    $("#qcode-scan-stop").hidden = false;
+    setQcodeStatus("QR이 화면 가운데에 크게 오게 맞춰 줘…");
+    const cv = $("#qcode-frame");
+    qcodeTimer = setInterval(async () => {
+      if (qcodeScanBusy || !v.videoWidth) return;
+      qcodeScanBusy = true;
+      try {
+        const vw = v.videoWidth, vh = v.videoHeight;
+        const scale = Math.min(1, 720 / Math.max(vw, vh));
+        cv.width = Math.max(8, Math.round(vw * scale));
+        cv.height = Math.max(8, Math.round(vh * scale));
+        cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
+        let text = "";
+        try { text = await readQrCanvas(cv); } catch { text = ""; }
+        if (text) {
+          stopQrScan();
+          $("#qcode-input").value = text;
+          setQcodeStatus("QR을 읽었어. 문항을 불러오는 중…");
+          await loadQcode(text);
+        }
+      } finally {
+        qcodeScanBusy = false;
+      }
+    }, 280);
+    return true;
+  }
+
+  async function scanQrFromFile(file) {
+    if (!file) return false;
+    setQcodeStatus("사진에서 QR을 찾는 중…");
+    const cv = $("#qcode-frame");
+    try {
+      const url = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+      const im = await loadImage(url);
+      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      const scale = Math.min(1, 1280 / Math.max(w, h));
+      cv.width = Math.max(8, Math.round(w * scale));
+      cv.height = Math.max(8, Math.round(h * scale));
+      const g = cv.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(im, 0, 0, cv.width, cv.height);
+      const text = await readQrCanvas(cv);
+      if (!text) {
+        setQcodeStatus("사진에서 QR을 못 찾았어. QR이 크게 나오게 다시 찍어 줘.", "err");
+        return false;
+      }
+      $("#qcode-input").value = text;
+      setQcodeStatus("QR을 읽었어. 문항을 불러오는 중…");
+      return await loadQcode(text);
+    } catch (e) {
+      setQcodeStatus("사진을 읽지 못했어. 다른 사진으로 다시 해 봐." + (e && e.message ? " (" + e.message + ")" : ""), "err");
+      return false;
+    }
   }
 
   function renderQrLabel() {
@@ -2093,7 +2318,7 @@ compose : 구성하다"></textarea>
 
   function renderTextTab() {
     if (textMode === "qr") renderQrLabel();
-    else if (textMode === "words") renderWordsLabel();
+    else if (textMode === "code") renderCodeLabel();
     else renderWriteLabel();
   }
 
@@ -2202,7 +2427,6 @@ compose : 구성하다"></textarea>
 
   function currentLabelTitle() {
     if (activeTab === "ai") {
-      if (aiMode === "words") return HIST.titleFrom([$("#ai-words").value], "영단어 라벨");
       return HIST.titleFrom([$("#ai-title").value, $("#ai-problem").value, $("#ai-hint").value], "AI 라벨");
     }
     if (activeTab === "image") {
@@ -2210,7 +2434,7 @@ compose : 구성하다"></textarea>
     }
     if (activeTab === "text") {
       if (textMode === "qr") return HIST.titleFrom([$("#qr-title").value, $("#qr-content").value], "QR 라벨");
-      if (textMode === "words") return HIST.titleFrom([$("#txt-words").value], "영단어 라벨");
+      if (textMode === "code") return HIST.titleFrom([$("#qcode-title").value, $("#qcode-input").value], "문제 라벨");
       return HIST.titleFrom([$("#txt-title").value, $("#txt-body").value], "텍스트 라벨");
     }
     return "라벨";
@@ -2251,6 +2475,7 @@ compose : 구성하다"></textarea>
 
   function setTab(tab) {
     activeTab = tab;
+    if (tab !== "text") stopQrScan();
     $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + tab));
     (RENDER[tab] || renderAiLabel)();
@@ -2825,20 +3050,14 @@ compose : 구성하다"></textarea>
   /* 모드별 화면 구성 */
   function applyAiModeUi() {
     const restore = aiMode === "restore";
-    const words = aiMode === "words";
-    $("#ai-problem-field").hidden = aiMode === "overlay" || restore || words;
+    $("#ai-problem-field").hidden = aiMode === "overlay" || restore;
     $("#ai-restore-panel").hidden = !restore;
-    $("#ai-words-panel").hidden = !words;
     $("#ai-model-field").hidden = restore;
-    $("#ai-generate").hidden = restore || words;
+    $("#ai-generate").hidden = restore;
     $("#ai-restore-hint").hidden = !restore;
-    $("#ai-extra-row").hidden = words;
-    $("#ai-hint-on").parentElement.hidden = words;
-    const hintField = $("#ai-hint").closest(".field");
-    if (hintField) hintField.hidden = words;
 
     /* 출제 모드(유사 변형 / 원본 그대로)는 '문제 재조판'에서만 의미가 있다 */
-    const outShow = !restore && !words && aiMode === "reformat";
+    const outShow = !restore && aiMode === "reformat";
     const outSeg = $("#ai-outmode-seg");
     if (outSeg) outSeg.hidden = !outShow;
     const outNote = $("#ai-outmode-note");
@@ -2857,7 +3076,6 @@ compose : 구성하다"></textarea>
         : "문제 (출력 전에 고쳐 쓸 수 있어)";
     }
     updateFigureToggle();
-    if (words) { renderAiWordsLabel(); return; }
     if (!restore) return;
     refreshPaidKeyStatus();
     updateUsageText();
@@ -2981,11 +3199,12 @@ compose : 구성하다"></textarea>
 
   /* ---------- 직접 쓰기 입력 ---------- */
   function setTextMode(mode) {
-    textMode = mode === "qr" || mode === "words" ? mode : "write";
+    textMode = mode === "qr" || mode === "code" ? mode : "write";
+    if (textMode !== "code") stopQrScan();
     $$("#text-mode-seg button").forEach((x) => x.classList.toggle("on", x.dataset.tmode === textMode));
     $("#tmode-write").hidden = textMode !== "write";
     $("#tmode-qr").hidden = textMode !== "qr";
-    $("#tmode-words").hidden = textMode !== "words";
+    $("#tmode-code").hidden = textMode !== "code";
     if (activeTab === "text") renderTextTab();
   }
 
@@ -3037,95 +3256,60 @@ compose : 구성하다"></textarea>
     return true;
   }
 
-  /* ---------- 영단어 모드 ---------- */
-  $("#txt-words").addEventListener("input", () => { if (activeTab === "text" && textMode === "words") renderWordsLabel(); });
-  $("#words-cutline").addEventListener("change", () => { if (activeTab === "text" && textMode === "words") renderWordsLabel(); });
-  $("#word-swap").addEventListener("click", () => {
-    const items = WORDS.parse($("#txt-words").value);
-    const swapped = items.map((it) => ({ word: it.meaning || "", meaning: it.word || "" })).filter((it) => it.word);
-    if (!swapped.length) { $("#word-count").textContent = "0단어"; return; }
-    $("#txt-words").value = WORDS.toLines(swapped);
-    renderWordsLabel();
-  });
-
-  /** 영단어 스타일 (AI·직접 쓰기 공용) */
-  function applyWordStyle(style) {
-    wordStyle = style === "cards" ? "cards" : "list";
-    savePref("c15_word_style", wordStyle);
-    ["#word-style-seg", "#ai-word-style-seg"].forEach((sel) => {
-      const box = $(sel);
-      if (!box) return;
-      [...box.querySelectorAll("button[data-wstyle]")].forEach((b) => b.classList.toggle("on", b.dataset.wstyle === wordStyle));
-    });
-    if (activeTab === "ai" && aiMode === "words") renderAiWordsLabel();
-    else if (activeTab === "text" && textMode === "words") renderWordsLabel();
-  }
-  ["#word-style-seg", "#ai-word-style-seg"].forEach((sel) => {
-    const box = $(sel);
-    if (!box) return;
-    box.addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-wstyle]");
-      if (b) applyWordStyle(b.dataset.wstyle);
-    });
-  });
-  applyWordStyle(wordStyle);
-
-  /* AI 탭 영단어장 정리 */
-  function setWordsStatus(text, kind) {
-    const el = $("#ai-words-status");
-    el.textContent = text;
-    el.className = "gen-status show" + (kind ? " " + kind : "");
+  /* ---------- 문제 코드(QR 스캔) 입력 ---------- */
+  function qcodeRefresh() {
+    if (activeTab === "text" && textMode === "code") renderCodeLabel();
   }
 
-  $("#ai-words").addEventListener("input", () => { if (activeTab === "ai" && aiMode === "words") renderAiWordsLabel(); });
+  ["#qcode-title", "#qcode-body"].forEach((sel) => {
+    $(sel).addEventListener("input", qcodeRefresh);
+  });
+  $("#qcode-fsize").value = loadPref("c15_qcode_fsize", "18");
+  $("#qcode-fsize-v").textContent = $("#qcode-fsize").value + "px";
+  $("#qcode-fsize").addEventListener("input", (e) => {
+    $("#qcode-fsize-v").textContent = e.target.value + "px";
+    savePref("c15_qcode_fsize", e.target.value);
+    qcodeRefresh();
+  });
+  $("#qcode-cutline").addEventListener("change", qcodeRefresh);
+  $("#qcode-fig").addEventListener("change", qcodeRefresh);
 
-  const btnWords = $("#ai-words-generate");
-  btnWords.addEventListener("click", async () => {
-    if (btnWords.disabled) return;
-    if (!aiEditor.hasPhoto()) { setWordsStatus("먼저 단어장 사진을 찍거나 올려 줘. (1단계)", "err"); return; }
-    const key = geminiKey();
-    if (!key) {
-      $("#ai-keys").open = true;
-      $("#ai-key-input").focus();
-      setWordsStatus("Gemini API 키를 먼저 저장해 줘. 위 'Gemini API 키 설정'을 열고 AI Studio 무료 키를 붙여 넣으면 돼.", "err");
-      return;
-    }
-    const payload = aiEditor.geminiPayload();
-    if (!payload) { setWordsStatus("보정한 사진이 아직 없어. 사진을 다시 올려 줘.", "err"); return; }
-    btnWords.disabled = true;
-    const old = btnWords.textContent;
-    btnWords.textContent = "AI가 단어를 뽑는 중…";
-    setWordsStatus("사진에서 단어와 핵심 뜻을 뽑는 중… (5~20초)");
-    try {
-      const r = await GEM.requestWithFallback({
-        apiKey: key,
-        model: $("#ai-model").value,
-        prompt: GEM.buildPrompt({ words: true }),
-        imageBase64: payload.base64,
-        mime: payload.mime,
-        parseWords: true,
-        fetchImpl: (typeof fetch === "function" ? fetch.bind(window) : null)
-      });
-      const items = r.words && r.words.length ? r.words : WORDS.parse(r.text || "");
-      if (!items.length) throw new Error("사진에서 단어를 찾지 못했어. 단어가 크게 보이게 다시 찍어 줘.");
-      $("#ai-words").value = WORDS.toLines(items);
-      renderAiWordsLabel();
-      setWordsStatus(`단어 ${items.length}개 정리 완료 · ${r.model}${r.fallback ? " (대체 모델로 성공)" : ""}${r.parsed ? "" : " · JSON이 아니어서 글에서 추렸어"}. 아래에서 고칠 수 있어.`, "ok");
-    } catch (e) {
-      setWordsStatus(e && e.message ? e.message : String(e), "err");
-    } finally {
-      btnWords.disabled = false;
-      btnWords.textContent = old;
-    }
+  $("#qcode-part-seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-qpart]");
+    if (b) setQcodePart(b.dataset.qpart);
   });
 
-  $("#ai-words-to-text").addEventListener("click", () => {
-    const text = $("#ai-words").value.trim();
-    if (!text) { setWordsStatus("먼저 단어를 정리하거나 직접 적어 줘.", "err"); return; }
-    $("#txt-words").value = text;
-    setTextMode("words");
+  $("#qcode-load").addEventListener("click", () => loadQcode($("#qcode-input").value));
+  $("#qcode-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); loadQcode($("#qcode-input").value); }
+  });
+
+  $("#qcode-scan").addEventListener("click", () => { startQrScan(); });
+  $("#qcode-scan-stop").addEventListener("click", () => {
+    stopQrScan();
+    setQcodeStatus("스캔을 멈췄어. 코드를 직접 적어도 돼.");
+  });
+  $("#qcode-file").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    await scanQrFromFile(file);
+  });
+  /* 화면을 떠나거나 앱을 가리면 카메라를 끈다(배터리·프라이버시) */
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopQrScan(); });
+
+  /* ---------- 외부 링크의 문항 코드 프리필 (?q=G-08 · ?code=LT-15) ---------- */
+  function applyCodePrefill() {
+    let p;
+    try { p = new URLSearchParams(location.search); } catch { return false; }
+    const raw = String(p.get("q") || p.get("code") || "").trim();
+    if (!raw) return false;
+    $("#qcode-input").value = raw;
+    setTextMode("code");
     setTab("text");
-  });
+    loadQcode(raw);
+    return true;
+  }
+
   ["#qr-content", "#qr-title", "#qr-title-pos", "#qr-size"].forEach((sel) => {
     $(sel).addEventListener("input", () => { if (activeTab === "text" && textMode === "qr") renderQrLabel(); });
     $(sel).addEventListener("change", () => { if (activeTab === "text" && textMode === "qr") renderQrLabel(); });
@@ -3989,7 +4173,11 @@ compose : 구성하다"></textarea>
     if (engEl) engEl.textContent = "엔진 v" + ((window.C15Proto && window.C15Proto.PROTO_VERSION) || "로드 실패");
     setTab("ai");
     runDemoFromQuery();
-    try { applyTextPrefill(); } catch (e) { console.warn("prefill 실패:", e); }
+    let prefilled = false;
+    try { prefilled = applyTextPrefill(); } catch (e) { console.warn("prefill 실패:", e); }
+    if (!prefilled) {
+      try { applyCodePrefill(); } catch (e) { console.warn("문항 코드 프리필 실패:", e); }
+    }
     updateProtoBadge();
     renderDiagLast();
     refreshDiagCode();

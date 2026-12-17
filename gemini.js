@@ -122,19 +122,8 @@
   const PROBLEM_PROMPT = problemPrompt(true, false);
   const VARIANT_PROMPT = problemPrompt(true, true);
 
-  const WORDS_PROMPT = [
-    "이 사진은 영어 단어장(단어와 뜻이 적힌 시험지·노트)이야.",
-    "사진에서 단어와 그 핵심 뜻만 뽑아 줘. 예문·발음기호·품사 설명은 버리고 뜻은 15자 이내로 짧게.",
-    "손글씨·체크·밑줄 표시는 무시하고 인쇄된 단어만. 읽을 수 없는 단어는 넣지 마.",
-    "- 순서는 사진에 나온 그대로.",
-    "- 같은 단어는 한 번만.",
-    "- 출력은 아래 형식의 JSON 객체 하나만. 설명·코드블록 없이 JSON 만.",
-    '{"words": [{"word": "apple", "meaning": "사과"}]}'
-  ].join("\n");
-
   function buildPrompt(opts) {
     const o = opts || {};
-    if (o.words) return WORDS_PROMPT;
     if (o.hintOnly) {
       return [
         "이 사진은 수학 문제야. 문제를 풀 때 막 시작하는 학생에게 줄 힌트 한 줄만 만들어 줘.",
@@ -241,50 +230,6 @@
     return { problem: plain, hint: "", answer: "", check: "", diagram: null, parsed: false };
   }
 
-  /**
-   * 단어장 답 → { words: [{ word, meaning }], parsed, text }
-   * JSON 이 아니면 words=[] · text 에 원문을 담아 호출한 쪽이 C15Words.parse 로 폴백한다.
-   */
-  function parseWordsResult(text) {
-    const raw = String(text || "").trim();
-    if (!raw) throw new Error("Gemini 답이 비어 있어. 다시 시도해 줘.");
-    const jsonSrc = firstJsonObject(raw);
-    let arr = null;
-    if (jsonSrc) {
-      try {
-        const obj = JSON.parse(jsonSrc);
-        if (Array.isArray(obj)) arr = obj;
-        else if (obj && typeof obj === "object") arr = obj.words || obj.단어 || obj.list || obj.items || null;
-      } catch { /* 아래 폴백 */ }
-    } else {
-      // 최상위가 객체가 아니라 배열만 온 경우도 받아 준다
-      try {
-        const obj = JSON.parse(raw);
-        if (Array.isArray(obj)) arr = obj;
-      } catch { /* 평문 폴백 */ }
-    }
-    const words = [];
-    const seen = Object.create(null);
-    if (Array.isArray(arr)) {
-      for (const it of arr) {
-        let word = "", meaning = "";
-        if (typeof it === "string") word = it;
-        else if (it && typeof it === "object") {
-          word = String(it.word || it.단어 || it.en || it.english || "");
-          meaning = String(it.meaning || it.뜻 || it.ko || it.korean || "");
-        }
-        word = word.trim();
-        meaning = meaning.trim();
-        if (!word) continue;
-        const key = word.toLowerCase();
-        if (seen[key]) continue;
-        seen[key] = 1;
-        words.push({ word, meaning });
-      }
-    }
-    return { words, parsed: words.length > 0, text: words.length ? "" : raw };
-  }
-
   function bodyMessage(status, bodyText) {
     const t = String(bodyText || "");
     try {
@@ -361,9 +306,7 @@
     }
     let payload;
     try { payload = JSON.parse(text); } catch { throw new Error("Gemini 답을 해석하지 못했어. 다시 시도해 줘."); }
-    const result = o.parseWords
-      ? parseWordsResult(extractText(payload))
-      : parseResult(extractText(payload));
+    const result = parseResult(extractText(payload));
     return { ...result, model };
   }
 
@@ -390,6 +333,6 @@
     API_BASE, DEFAULT_MODEL, MODELS,
     PROBLEM_PROMPT, VARIANT_PROMPT,
     buildPrompt, makeBody, endpoint, extractText, firstJsonObject,
-    parseResult, parseWordsResult, errorMessage, isModelError, request, requestWithFallback
+    parseResult, errorMessage, isModelError, request, requestWithFallback
   };
 })(typeof window !== "undefined" ? window : globalThis);
