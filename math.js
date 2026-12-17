@@ -158,7 +158,9 @@
     const rest = s.slice(i + 1);
     const denM = DEN_TOKEN.exec(rest);
     if (!denM) return null;
-    const denTok = denM[1];
+    let denTok = denM[1];
+    // 분모에 붙은 결합문자(1/ω̄)까지 분모 안으로 넣는다
+    while (denTok.length < rest.length && isCombining(rest[denTok.length])) denTok += rest[denTok.length];
     const after = rest.slice(denTok.length);
     if (after && /[0-9/]/.test(after[0])) return null;      // 1/2/3 · 1/234
     if (after && after[0] === ".") return null;
@@ -281,15 +283,17 @@
     while (i < s.length) {
       const ch = s[i];
 
-      if (ch === "\\" && d < 2) {
+      if (ch === "\\") {
         const ov = matchOverMacro(s, i, d);
         if (ov) { flush(); segs.push({ k: "over", items: ov.items }); i = ov.end; continue; }
+      }
+      if (ch === "\\" && d < 2) {
         const f = matchFracMacro(s, i, d);
         if (f) { flush(); segs.push({ k: "frac", num: f.num, den: f.den }); i = f.end; continue; }
         const sym = matchSymbolMacro(s, i);
         if (sym) { flush(); segs.push({ k: "text", text: sym.text }); i = sym.end; continue; }
       }
-      if ((ch === "b" || ch === "o") && d < 2) {
+      if (ch === "b" || ch === "o") {
         const ov = matchOverParen(s, i, d);
         if (ov) { flush(); segs.push({ k: "over", items: ov.items }); i = ov.end; continue; }
       }
@@ -308,7 +312,7 @@
         }
       }
       /* 결합 윗줄(ω̄) — 앞 글자(없으면 다음 글자) 위로 올려 선을 긋는다 */
-      if (isCombiningBar(ch) && d < 2) {
+      if (isCombiningBar(ch)) {
         const part = splitLastCluster(buf);
         if (part) {
           buf = part.head;
@@ -328,7 +332,7 @@
         continue;
       }
       /* 미리 붙은 글자(ā ō Ō …) → 기본 글자 + 윗줄 */
-      if (MACRON_LETTER[ch] && d < 2) {
+      if (MACRON_LETTER[ch]) {
         flush();
         segs.push({ k: "over", items: [{ k: "text", text: MACRON_LETTER[ch] }] });
         i++;

@@ -820,6 +820,9 @@ JS_TESTS = r"""
   check("줄바꿈해도 윗줄 유지", omWrap.length >= 2 && omWrapBars === 3, omWrap.length + "줄 · 선 " + omWrapBars);
 
   /* 수식이 아닌 슬래시·밑줄은 그대로 (기존 동작 회귀) */
+  var omFrac = M.parseLine("1/ω̄");
+  check("그리스 문자 분모 세로 분수(1/ω̄)", omFrac.length === 1 && omFrac[0].k === "frac" &&
+    omFrac[0].den[0].k === "over", kindsOf(omFrac));
   var omPlain = M.parseLine("A/B 남/여 2026/12/13 1/2/3 https://a.b/c")
     .concat(M.parseLine("word_list"));
   check("수식 아닌 슬래시·밑줄 그대로", omPlain.every(function (s) { return s.k === "text"; }), kindsOf(omPlain));
