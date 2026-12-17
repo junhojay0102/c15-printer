@@ -1090,17 +1090,21 @@
   /* ---------- 수식(위첨자·아래첨자·가로선 분수) ---------- */
 
   const MATH = window.C15Math;
+  /* 수식 폭·윗줄 높이를 재는 전용 캔버스. 라벨 캔버스(ctx)는 그리는 동안 변환이 걸릴 수 있어
+   * measureText 의 actualBoundingBox* 가 엉뚱한 값(예: 음수)을 줄 수 있다. */
+  const measureCanvas = document.createElement("canvas");
+  const measureCtx = measureCanvas.getContext("2d");
   const RICH_LEAD = (fsize) => Math.max(2, Math.round(fsize * 0.16));
 
   /** 텍스트 → 줄 목록. 수식이 있으면 C15Math 로, 없으면 기존 글자 줄바꿈 그대로. */
   function richLines(text, maxW, fsize, weight) {
     const out = [];
-    const measure = (t, f) => { ctx.font = f; return ctx.measureText(t).width; };
+    const measure = (t, f) => { measureCtx.font = f; return measureCtx.measureText(t).width; };
     /* 윗줄(ω̄ · \overline{AB})을 글자 바로 위에 붙이려면 글자의 실제 윗변이 필요하다.
      * Chrome 은 actualBoundingBoxAscent 를 주고, 없으면 math.js 가 어센더로 어림한다. */
     const measureBox = (t, f) => {
-      ctx.font = f;
-      const m = ctx.measureText(t);
+      measureCtx.font = f;
+      const m = measureCtx.measureText(t);
       return { width: m.width, asc: m.actualBoundingBoxAscent || 0 };
     };
     for (const para of String(text).split("\n")) {
