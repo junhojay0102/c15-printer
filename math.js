@@ -370,6 +370,12 @@
     return { k: "text", text: op.text, x: op.x + dx, y: op.y + dy, font: op.font };
   }
 
+  /** 분자·분모 안에 윗줄(over)이 있는지 — 있으면 분수선과 윗줄이 붙어 보이지 않게 간격을 더 준다 */
+  function containsOver(segs) {
+    return (segs || []).some((s) => s.k === "over" ||
+      (s.k === "frac" && (containsOver(s.num) || containsOver(s.den))));
+  }
+
   /**
    * 세그먼트 배열 → { ops, width, asc, desc }
    * opts: { fsize, weight, measure(text, font) }
@@ -406,7 +412,9 @@
         const inner = Math.max(num.width, den.width);
         const w = inner + side * 2;
         const axis = -Math.round(fs * o.axis);
-        const gap = Math.max(2, Math.round(fs * o.gap));
+        // 1/ω̄ 처럼 분자·분모에 윗줄이 있으면 분수선과 간격을 2px 더 떼어 두 줄로 읽히게 한다
+        const gap = Math.max(2, Math.round(fs * o.gap)) +
+          ((containsOver(seg.num) || containsOver(seg.den)) ? 2 : 0);
         const barY = axis - Math.round(barH / 2);
         const numBase = Math.round(barY - gap - num.desc);
         const denBase = Math.round(barY + barH + gap + den.asc);
