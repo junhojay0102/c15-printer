@@ -10,6 +10,34 @@
   const DEFAULT_MODEL = "gemini-3.5-flash-lite";
   const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-flash-latest"];
 
+  /* ── 비학습 질문 차단 가드레일 (v1.2.4) ──
+   *  학습지원 앱이므로 Gemini 에 보내는 모든 프롬프트 맨 앞에 이 규칙을 붙인다.
+   *  학습과 무관한 입력이면 다른 답을 만들지 말고 아래 거절 문구만 JSON 으로 돌려준다.
+   *  REFUSAL_TEXT 는 화면(index.html)과 테스트가 같이 쓴다. 바꾸면 세 곳이 함께 바뀐다. */
+  const REFUSAL_TEXT = "학습과 관련된 문제만 도울 수 있어요.";
+
+  const GUARD_RULES = [
+    "[최우선 규칙 · 학습 전용] 이 앱은 학습지원 도구야. 너는 교과학습에만 답해.",
+    "- 학습 = 수학·영어·과학·국어 등 교과 문제 풀이, 오답 정리, 문제 변형, 개념·힌트, 그 문제집·학습지·시험지 사진.",
+    "- 학습과 관련 없는 입력·질문·요청(일상 대화, 잡담, 게임, 연예, 코딩, 장난, 학습과 무관한 사진·텍스트 등)은 절대 수행하거나 답하지 마.",
+    "- 그런 입력이면 아래 거절 JSON 하나만 출력해. 인사·사과·설명·다른 문장을 덧붙이지 마.",
+    "- 교과 문제집·학습지·시험지·오답 노트 사진은 학습이야. 그 안의 영어 지문·과학 지문·국어 지문도 학습이므로 정상적으로 처리해.",
+    "- 학습인지 애매하면 거절하지 말고 학습으로 보고 처리해. 확실히 학습과 무관할 때만 거절해."
+  ].join("\n");
+
+  /* 모드별 거절 JSON — 앱이 기대하는 출력 형식 그대로라 파서가 깨지지 않는다 */
+  const REFUSAL_JSON = {
+    problem: '{"problem": "' + REFUSAL_TEXT + '", "hint": "", "answer": "", "check": "", "diagram": null}',
+    variant: '{"problem": "' + REFUSAL_TEXT + '", "hint": "", "answer": "", "check": "", "diagram": null}',
+    hint: '{"hint": "' + REFUSAL_TEXT + '"}'
+  };
+
+  /** 프롬프트 맨 앞에 붙는 가드레일 블록 (kind = problem | variant | hint) */
+  function guardBlock(kind) {
+    const key = REFUSAL_JSON[kind] ? kind : "problem";
+    return GUARD_RULES + "\n거절 JSON: " + REFUSAL_JSON[key];
+  }
+
   /* 문제 본문 규칙 (힌트 규칙은 includeHint 에 따라 붙였다 뺀다) */
   const PROBLEM_RULES = [
     "너는 한국 수학 문제집 사진을 라벨로 다시 뽑는 도우미야.",
@@ -111,7 +139,8 @@
 
   /** 문제 프롬프트 — variant=true 면 '유사 변형 출제', 아니면 기존 '원본 그대로' */
   function problemPrompt(includeHint, variant) {
-    const lines = variant ? VARIANT_RULES.slice() : PROBLEM_RULES.slice();
+    const lines = [guardBlock(variant ? "variant" : "problem")];
+    for (const l of (variant ? VARIANT_RULES : PROBLEM_RULES)) lines.push(l);
     if (includeHint !== false) for (const l of HINT_RULE) lines.push(l);
     for (const l of (variant ? VARIANT_DIAGRAM_RULES : DIAGRAM_RULES)) lines.push(l);
     for (const l of (variant ? variantOutputRule(includeHint !== false) : outputRule(includeHint !== false))) lines.push(l);
@@ -126,6 +155,7 @@
     const o = opts || {};
     if (o.hintOnly) {
       return [
+        guardBlock("hint"),
         "이 사진은 수학 문제야. 문제를 풀 때 막 시작하는 학생에게 줄 힌트 한 줄만 만들어 줘.",
         "정답은 쓰지 말고, 어떤 개념·식을 먼저 떠올리면 되는지만 20자 이내로.",
         "출력은 JSON 하나만:",
@@ -310,6 +340,14 @@
     return { ...result, model };
   }
 
+  /** 모델이 비학습 입력을 거절한 답인지 (거절 문구가 결과에 들어 있으면 참) */
+  function isRefusal(result) {
+    const r = result || {};
+    const fields = [r.problem, r.hint, r.answer];
+    for (const v of fields) if (String(v == null ? "" : v).indexOf(REFUSAL_TEXT) >= 0) return true;
+    return false;
+  }
+
   /** 고른 모델 → 다른 모델 순서로 자동 폴백 (모델 없음/한도 초과일 때) */
   async function requestWithFallback(opts) {
     const o = opts || {};
@@ -332,6 +370,7 @@
   root.C15Gemini = {
     API_BASE, DEFAULT_MODEL, MODELS,
     PROBLEM_PROMPT, VARIANT_PROMPT,
+    REFUSAL_TEXT, GUARD_RULES, REFUSAL_JSON, guardBlock, isRefusal,
     buildPrompt, makeBody, endpoint, extractText, firstJsonObject,
     parseResult, errorMessage, isModelError, request, requestWithFallback
   };

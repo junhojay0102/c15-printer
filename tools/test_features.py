@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.2.3"
-CACHE = "c15-printer-v24"
+VERSION = "1.2.4"
+CACHE = "c15-printer-v25"
 
 JS_BOOT = r"""
 var __out = [];
@@ -315,6 +315,10 @@ JS_TESTS = r"""
     info.tags.join(","));
   check("복원 프롬프트: 필기만 지우기",
     /손글씨/.test(RS.RESTORE_PROMPT) && /지워/.test(RS.RESTORE_PROMPT) && /왜곡/.test(RS.RESTORE_PROMPT) && /인쇄/.test(RS.RESTORE_PROMPT));
+  check("복원 프롬프트: 학습 자료 전용 제한(v1.2.4)",
+    /이 작업은 오직 학습지·시험지·교과서·노트의 수학\/교과 문제에서 손글씨·낙서를 제거해 깨끗한 문제 원본을 복원하기 위한 것이다/.test(RS.RESTORE_PROMPT) &&
+    /학습 자료가 아닌 사진은 불필요한 변형 없이 그대로 유지하라/.test(RS.RESTORE_PROMPT) &&
+    RS.RESTORE_PROMPT.indexOf("이 작업은 오직") === 0, RS.RESTORE_PROMPT.slice(0, 40));
   check("키·결제 페이지 주소", RS.WS_KEY_PAGE === "https://wavespeed.ai/accesskey" && RS.WS_TOPUP_PAGE === "https://wavespeed.ai/top-up",
     RS.WS_KEY_PAGE);
 
@@ -585,6 +589,34 @@ JS_TESTS = r"""
     /사실상 그대로 베껴/.test(prompt));
   check("VARIANT_PROMPT 상수 노출", typeof G.VARIANT_PROMPT === "string" && G.VARIANT_PROMPT === vprompt &&
     typeof G.PROBLEM_PROMPT === "string" && G.PROBLEM_PROMPT === prompt);
+
+  /* ---------------- 비학습 질문 차단 가드레일 (v1.2.4) ---------------- */
+  var hintPrompt = G.buildPrompt({ hintOnly: true });
+  var allPrompts = [prompt, vprompt, hintPrompt, G.buildPrompt({ includeHint: false }), G.buildPrompt({ variant: true, includeHint: false })];
+  check("거절 문구 상수", G.REFUSAL_TEXT === "학습과 관련된 문제만 도울 수 있어요.", G.REFUSAL_TEXT);
+  check("모든 프롬프트 맨 앞에 가드레일", allPrompts.every(function (p) { return p.slice(0, 7) === "[최우선 규칙"; }),
+    allPrompts.map(function (p) { return p.slice(0, 20); }).join(" | "));
+  check("가드레일: 비학습 입력은 수행·답변 금지", allPrompts.every(function (p) {
+    return /일상 대화/.test(p) && /연예/.test(p) && /코딩/.test(p) && /절대 수행하거나 답하지 마/.test(p);
+  }));
+  check("가드레일: 거절 시 JSON 하나만", allPrompts.every(function (p) { return /거절 JSON 하나만 출력해/.test(p); }));
+  check("가드레일: 학습 사진은 거절 금지(오탐 방지)", allPrompts.every(function (p) {
+    return /문제집·학습지·시험지/.test(p) && /애매하면 거절하지 말고/.test(p);
+  }));
+  check("거절 JSON(문제·변형 모드)", G.REFUSAL_JSON.problem === '{"problem": "학습과 관련된 문제만 도울 수 있어요.", "hint": "", "answer": "", "check": "", "diagram": null}' &&
+    G.REFUSAL_JSON.variant === G.REFUSAL_JSON.problem && prompt.indexOf(G.REFUSAL_JSON.problem) > 0 &&
+    vprompt.indexOf(G.REFUSAL_JSON.variant) > 0);
+  check("거절 JSON(힌트만 모드)", G.REFUSAL_JSON.hint === '{"hint": "학습과 관련된 문제만 도울 수 있어요."}' &&
+    hintPrompt.indexOf(G.REFUSAL_JSON.hint) > 0 && !/problem/.test(hintPrompt));
+  check("가드레일 뒤에 기존 규칙 유지", prompt.indexOf("[최우선 규칙") < prompt.indexOf("너는 한국 수학 문제집") &&
+    vprompt.indexOf("[최우선 규칙") < vprompt.indexOf("너는 한국 중·고등 수학 문제"));
+  check("isRefusal 판정", G.isRefusal({ problem: G.REFUSAL_TEXT, hint: "", answer: "" }) === true &&
+    G.isRefusal({ hint: G.REFUSAL_TEXT }) === true && G.isRefusal({ problem: "x^2=4의 근", hint: "제곱근", answer: "2" }) === false &&
+    G.isRefusal(null) === false && G.isRefusal({}) === false);
+  var refusalParsed = G.parseResult(G.REFUSAL_JSON.problem);
+  check("거절 JSON 파싱 결과도 거절로 인식", refusalParsed.parsed === true && G.isRefusal(refusalParsed) === true &&
+    refusalParsed.diagram === null);
+  check("힌트만 모드 거절 JSON 파싱", G.isRefusal(G.parseResult(G.REFUSAL_JSON.hint)) === true);
 
   var body = G.makeBody({ prompt: "p", imageBase64: "QUJD", mime: "image/png" });
   check("요청 본문 inline_data", body.contents[0].parts[1].inline_data.data === "QUJD" && body.contents[0].parts[1].inline_data.mime_type === "image/png");
@@ -1592,6 +1624,15 @@ def file_checks(results):
                     "guide: 1.5" in graph_js and "label: 13" in graph_js, ""))
     results.append(("눈금 숫자 기본 꺼짐(showTicks)", "showTicks" in graph_js and "showTickLabels" in graph_js and
                     "if (d.showTicks)" in graph_js, ""))
+    results.append(("Gemini 프롬프트에 비학습 차단 가드레일(v1.2.4)", "REFUSAL_TEXT" in gemini_js and
+                    "[최우선 규칙" in gemini_js and "절대 수행하거나 답하지 마" in gemini_js and
+                    "학습과 관련된 문제만 도울 수 있어요." in gemini_js, ""))
+    results.append(("가드레일은 모든 프롬프트 맨 앞", gemini_js.count("guardBlock(") >= 3 and
+                    "const lines = [guardBlock(" in gemini_js and "guardBlock(\"hint\")" in gemini_js, ""))
+    results.append(("거절 JSON 3종·isRefusal 노출", "REFUSAL_JSON" in gemini_js and "function isRefusal(" in gemini_js and
+                    "REFUSAL_TEXT, GUARD_RULES, REFUSAL_JSON, guardBlock, isRefusal" in gemini_js, ""))
+    results.append(("화면이 거절 답을 라벨에 안 넣음", html.count("GEM.isRefusal(") >= 2 and
+                    "GEM.REFUSAL_TEXT" in html, ""))
     results.append(("정답 스포일러 금지 프롬프트", "정답 스포일러 절대 금지" in gemini_js and
                     "showTicks: false" in gemini_js and "사실상 그대로 베껴" in gemini_js, ""))
     results.append(("demo=graph 모눈·눈금 끔", "showTicks: false" in html and html.count("showTicks") >= 1, ""))
@@ -1820,7 +1861,7 @@ def file_checks(results):
                     "answer, check," in variant_js, ""))
     results.append(("원본 그대로 모드는 기존 프롬프트 유지", "problemPrompt(true, false)" in variant_js and
                     "problemPrompt(o.includeHint !== false, !!o.variant)" in variant_js and
-                    "PROBLEM_RULES.slice()" in variant_js, ""))
+                    "(variant ? VARIANT_RULES : PROBLEM_RULES)" in variant_js, ""))
 
 
 def main(ctx=None):
