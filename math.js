@@ -9,14 +9,19 @@
  *  C15Math.DEFAULTS               비율·최소 크기 기본값
  *
  *  문법
- *    위첨자   x^2  2^10  x^-1  a^(n+1)  x^{2n}
- *    아래첨자 a_1  a_n  a_(k+1)          (word_list 처럼 낱말 속 밑줄은 건드리지 않는다)
- *    분수     (a)/(b)  (x+1)/(x-1)  \frac{a}{b}  1/2  3/4  x/2
+ *    위첨자   x^2  2^10  x^-1  a^(n+1)  x^{2n}  ω^2  (그리스 문자 뒤에도 붙는다)
+ *    아래첨자 a_1  a_n  a_(k+1)  ω_1      (word_list 처럼 낱말 속 밑줄은 건드리지 않는다)
+ *    분수     (a)/(b)  (x+1)/(x-1)  \frac{a}{b}  1/2  3/4  x/2  1/ω
  *             날짜 2026/12/13 · URL https://… · 1/2/3 · 남/여 · A/B 는 그대로 둔다.
+ *    윗줄(바) \overline{AB}  \bar{ω}  \overline{z}  \bar\omega
+ *             bar(AB)  overline(z)
+ *             유니코드 결합 윗줄 ω̄ (U+0304) · ω̅ (U+0305) · ā ō (미리 붙은 글자)
+ *             → 글자 위에 선을 직접 그린다(폰트가 결합 문자를 못 그려도 선명하다).
+ *    기호     \omega \alpha \pi \infty \cdot \pm \le \ge \ne \sqrt … (그리스 문자·기호 이름)
  *
  *  ops
  *    { k:"text", text, x, y, font }   y 는 기준선 오프셋(위가 음수)
- *    { k:"bar",  x, y, w, h }         가로 분수선
+ *    { k:"bar",  x, y, w, h }         가로선(분수선·윗줄 모두 2px 안팎)
  */
 (function (root) {
   "use strict";
@@ -36,13 +41,45 @@
     axis: 0.32,         // 분수선 높이(기준선 위, em)
     gap: 0.14,          // 분수선과 분자·분모 사이 여백(em)
     barThickness: 2,    // 가로 분수선 두께(px, 1.5~2 유지)
+    overThickness: 2,   // 윗줄(바·오버라인) 두께(px, 1.5~2 유지)
+    overGap: 0.08,      // 글자 위와 윗줄 사이 여백(em)
     maxPartChars: 24,   // 분자·분모로 볼 최대 길이
     ascRatio: 0.80,     // 글자 위쪽 높이(em)
     descRatio: 0.26     // 글자 아래쪽 깊이(em)
   };
 
-  const NUM_TOKEN = /(\d{1,2}|\d?[a-z])$/;      // 슬래시 앞 분자 후보
-  const DEN_TOKEN = /^(\d{1,2}|\d?[a-z])/;      // 슬래시 뒤 분모 후보
+  const NUM_TOKEN = /(\d{1,2}|\d?[a-z\u0370-\u03FF])$/;      // 슬래시 앞 분자 후보
+  const DEN_TOKEN = /^(\d{1,2}|\d?[a-z\u0370-\u03FF])/;      // 슬래시 뒤 분모 후보
+
+  /* 위첨자·아래첨자를 받아 줄 수 있는 앞 글자 — 영문·숫자·그리스 문자·결합문자·닫는 괄호.
+   *  예전에는 [0-9A-Za-z)\]\]] 만 봐서 ω^2 · π^2 가 그대로 ω^2 로 찍혔다(v1.2.6 버그). */
+  const SCRIPT_BASE = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F\]\)\}]/;
+  function canCarryScript(ch) { return !!ch && SCRIPT_BASE.test(ch); }
+
+  /* 결합 윗줄 문자 — 폰트가 못 그리는 경우가 많아 캔버스 선으로 바꾼다 */
+  const COMBINING_BAR = /[\u0304\u0305]/;   // macron(ω̄) · overline(ω̅)
+  function isCombiningBar(ch) { return !!ch && COMBINING_BAR.test(ch); }
+  function isCombining(ch) { return !!ch && /[\u0300-\u036F]/.test(ch); }
+
+  /* 미리 붙어 있는(조합형) 글자 → 기본 글자 + 윗줄 */
+  const MACRON_LETTER = {
+    "ā": "a", "ē": "e", "ī": "i", "ō": "o", "ū": "u", "ȳ": "y",
+    "Ā": "A", "Ē": "E", "Ī": "I", "Ō": "O", "Ū": "U", "Ȳ": "Y"
+  };
+
+  /* LaTeX 이름 → 글자. 여기 없는 이름은 원문(\name) 그대로 둔다. */
+  const SYMBOL_MACRO = {
+    omega: "ω", Omega: "Ω", alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ",
+    epsilon: "ε", varepsilon: "ε", zeta: "ζ", eta: "η", theta: "θ", Theta: "Θ",
+    iota: "ι", kappa: "κ", lambda: "λ", Lambda: "Λ", mu: "μ", nu: "ν", xi: "ξ",
+    pi: "π", Pi: "Π", rho: "ρ", sigma: "σ", Sigma: "Σ", tau: "τ", upsilon: "υ",
+    phi: "φ", varphi: "φ", chi: "χ", psi: "ψ", Psi: "Ψ",
+    cdot: "·", times: "×", div: "÷", pm: "±", mp: "∓", ne: "≠", neq: "≠",
+    le: "≤", leq: "≤", ge: "≥", geq: "≥", approx: "≈", infty: "∞",
+    angle: "∠", triangle: "△", circ: "°", degree: "°", because: "∵", therefore: "∴",
+    rightarrow: "→", Rightarrow: "⇒", leftrightarrow: "↔", sqrt: "√",
+    quad: " ", qquad: "  ", ",": ",", ";": ";", "%": "%", "$": "$"
+  };
 
   function fontFor(size, weight) {
     return (weight || DEFAULTS.weight) + " " + Math.round(size) + "px Pretendard, sans-serif";
@@ -133,6 +170,78 @@
     };
   }
 
+  /** \overline{AB} · \bar{ω} · \bar\omega · \overline X — i 는 백슬래시 위치 */
+  function matchOverMacro(s, i, depth) {
+    const m = /^\\(?:overline|bar|widebar)\s*/.exec(s.slice(i));
+    if (!m) return null;
+    const at = i + m[0].length;
+    if (at >= s.length) return null;
+    if (s[at] === "{") {
+      const b = balanced(s, at, "{", "}");
+      if (!b || !b.inner.trim()) return null;
+      if (b.inner.length > DEFAULTS.maxPartChars) return null;
+      return { items: parseSegments(b.inner, depth + 1), end: b.end };
+    }
+    // \bar\omega 처럼 다음이 매크로 이름일 때
+    const mac = /^\\[A-Za-z]+/.exec(s.slice(at));
+    if (mac) {
+      const name = mac[0].slice(1);
+      if (!SYMBOL_MACRO[name]) return null;
+      return { items: [{ k: "text", text: SYMBOL_MACRO[name] }], end: at + mac[0].length };
+    }
+    // \overline{ 없이 \overline AB 처럼 다음 한 글자
+    const one = nextCluster(s, at);
+    if (!one || /^\s+$/.test(one.text)) return null;
+    return { items: [{ k: "text", text: one.text }], end: one.end };
+  }
+
+  /** bar(AB) · overline(z) · overline{AB} — 괄호·중괄호 형태. i 는 b/o 위치 */
+  function matchOverParen(s, i, depth) {
+    if (i > 0 && /[A-Za-z0-9]/.test(s[i - 1])) return null;   // 낱말 속 bar( 는 건드리지 않는다
+    const m = /^(?:overline|bar)\s*/.exec(s.slice(i));
+    if (!m) return null;
+    const at = i + m[0].length;
+    if (s[at] === "{") {
+      const b = balanced(s, at, "{", "}");
+      if (!b || !b.inner.trim()) return null;
+      if (b.inner.length > DEFAULTS.maxPartChars) return null;
+      return { items: parseSegments(b.inner, depth + 1), end: b.end };
+    }
+    if (s[at] !== "(") return null;
+    const b = balanced(s, at, "(", ")");
+    if (!b || !b.inner.trim()) return null;
+    if (b.inner.length > DEFAULTS.maxPartChars) return null;
+    return { items: parseSegments(b.inner, depth + 1), end: b.end };
+  }
+
+  /** \omega · \pi · \le … 이름 하나. i 는 백슬래시 위치 */
+  function matchSymbolMacro(s, i) {
+    const m = /^\\([A-Za-z]+|[%,;$])/.exec(s.slice(i));
+    if (!m) return null;
+    const ch = SYMBOL_MACRO[m[1]];
+    if (ch === undefined) return null;
+    return { text: ch, end: i + m[0].length };
+  }
+
+  /** i 부터 한 글자(뒤에 붙는 결합문자 포함) */
+  function nextCluster(s, i) {
+    if (i >= s.length) return null;
+    let j = i + 1;
+    while (j < s.length && isCombining(s[j])) j++;
+    return { text: s.slice(i, j), end: j };
+  }
+
+  /** buf 끝의 한 글자(결합문자 포함)를 떼어 낸다 → { head, cluster } */
+  function splitLastCluster(buf) {
+    if (!buf) return null;
+    let i = buf.length;
+    while (i > 0 && isCombining(buf[i - 1])) i--;
+    if (i <= 0) return null;                       // 결합문자만 있으면 그릴 곳이 없다
+    const cluster = buf.slice(i - 1);
+    if (/^\s+$/.test(cluster)) return null;         // 공백 위에는 그리지 않는다
+    return { head: buf.slice(0, i - 1), cluster: cluster };
+  }
+
   /** ^ 뒤 지수 — i 는 ^ 위치 */
   function matchScript(s, i, mark) {
     let j = i + 1;
@@ -161,7 +270,8 @@
   /** 한 줄 문자열 → 세그먼트 배열 */
   function parseSegments(text, depth) {
     const d = depth || 0;
-    const s = String(text == null ? "" : text);
+    // JSON 에서 "\\bar" 를 잘못 이스케이프하면 \b(백스페이스)가 들어온다 → b 로 되돌린다
+    const s = String(text == null ? "" : text).replace(/\u0008/g, "b");
     const segs = [];
     let buf = "";
     const flush = () => {
@@ -172,8 +282,16 @@
       const ch = s[i];
 
       if (ch === "\\" && d < 2) {
+        const ov = matchOverMacro(s, i, d);
+        if (ov) { flush(); segs.push({ k: "over", items: ov.items }); i = ov.end; continue; }
         const f = matchFracMacro(s, i, d);
         if (f) { flush(); segs.push({ k: "frac", num: f.num, den: f.den }); i = f.end; continue; }
+        const sym = matchSymbolMacro(s, i);
+        if (sym) { flush(); segs.push({ k: "text", text: sym.text }); i = sym.end; continue; }
+      }
+      if ((ch === "b" || ch === "o") && d < 2) {
+        const ov = matchOverParen(s, i, d);
+        if (ov) { flush(); segs.push({ k: "over", items: ov.items }); i = ov.end; continue; }
       }
       if (ch === "(" && d < 2) {
         const f = matchParenFrac(s, i, d);
@@ -189,11 +307,38 @@
           continue;
         }
       }
-      if (ch === "^" && s[i - 1] !== "\\" && /[0-9A-Za-z)\]]/.test(s[i - 1] || "")) {
+      /* 결합 윗줄(ω̄) — 앞 글자(없으면 다음 글자) 위로 올려 선을 긋는다 */
+      if (isCombiningBar(ch) && d < 2) {
+        const part = splitLastCluster(buf);
+        if (part) {
+          buf = part.head;
+          flush();
+          segs.push({ k: "over", items: [{ k: "text", text: part.cluster }] });
+          i++;
+          continue;
+        }
+        const nx = nextCluster(s, i + 1);
+        if (nx && !/^\s+$/.test(nx.text)) {
+          flush();
+          segs.push({ k: "over", items: [{ k: "text", text: nx.text }] });
+          i = nx.end;
+          continue;
+        }
+        i++;                                   // 그릴 글자가 없으면 버린다
+        continue;
+      }
+      /* 미리 붙은 글자(ā ō Ō …) → 기본 글자 + 윗줄 */
+      if (MACRON_LETTER[ch] && d < 2) {
+        flush();
+        segs.push({ k: "over", items: [{ k: "text", text: MACRON_LETTER[ch] }] });
+        i++;
+        continue;
+      }
+      if (ch === "^" && s[i - 1] !== "\\" && canCarryScript(s[i - 1])) {
         const sc = matchScript(s, i, "^");
         if (sc) { flush(); segs.push({ k: "sup", text: sc.text }); i = sc.end; continue; }
       }
-      if (ch === "_" && /[0-9A-Za-z]/.test(s[i - 1] || "") && !/[A-Za-z0-9]/.test(s[i - 2] || "")) {
+      if (ch === "_" && canCarryScript(s[i - 1]) && !canCarryScript(s[i - 2])) {
         const sc = matchScript(s, i, "_");
         if (sc) { flush(); segs.push({ k: "sub", text: sc.text }); i = sc.end; continue; }
       }
@@ -269,11 +414,28 @@
         asc = Math.max(asc, -numBase + num.asc);
         desc = Math.max(desc, denBase + den.desc);
         x += w;
+      } else if (seg.k === "over" && depth < 3) {
+        /* 윗줄(바·오버라인) — 글자 위에 선을 직접 그린다. 폰트의 결합문자(ω̄)에 기대지 않는다. */
+        const inner = layoutSegs(seg.items || [], fs, o, depth + 1);
+        const th = Math.max(1.5, Math.round(o.overThickness || DEFAULTS.overThickness));
+        const gap = Math.max(1, Math.round(fs * (o.overGap == null ? DEFAULTS.overGap : o.overGap)));
+        // 글자의 실제 윗변을 알려 주면(브라우저 measureBox) 그 위에 붙인다. 모르면 어센더 기준.
+        let glyphAsc = inner.asc;
+        if (typeof o.measureBox === "function") {
+          const box = o.measureBox(segText(seg.items || []), fontFor(fs, weight));
+          if (box && box.asc > 0) glyphAsc = box.asc;
+        }
+        const top = -Math.round(glyphAsc + gap + th);     // 기준선 기준(위가 음수)
+        for (const op of inner.ops) ops.push(shift(op, x, 0));
+        const w = Math.max(4, Math.round(inner.width));
+        ops.push({ k: "bar", x: Math.round(x), y: top, w: w, h: th });
+        asc = Math.max(asc, -top);
+        x += inner.width;
       } else {
         // 너무 깊은 중첩은 원문 그대로
         const plain = seg.k === "frac"
           ? "(" + segText(seg.num) + ")/(" + segText(seg.den) + ")"
-          : "?" + (seg.text || "");
+          : (seg.k === "over" ? segText(seg.items) : "?" + (seg.text || ""));
         const font = fontFor(fs, weight);
         ops.push({ k: "text", text: plain, x: x, y: 0, font: font });
         x += m(plain, font);
@@ -283,9 +445,11 @@
   }
 
   function segText(segs) {
-    return (segs || []).map((s) => (s.k === "text" || s.k === "sup" || s.k === "sub")
-      ? s.text
-      : "(" + segText(s.num) + ")/(" + segText(s.den) + ")").join("");
+    return (segs || []).map((s) => {
+      if (s.k === "over") return segText(s.items);
+      if (s.k === "text" || s.k === "sup" || s.k === "sub") return s.text;
+      return "(" + segText(s.num) + ")/(" + segText(s.den) + ")";
+    }).join("");
   }
 
   function layout(segs, opts) {

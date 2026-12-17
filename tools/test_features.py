@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.2.5"
-CACHE = "c15-printer-v26"
+VERSION = "1.2.6"
+CACHE = "c15-printer-v27"
 
 JS_BOOT = r"""
 var __out = [];
@@ -752,6 +752,77 @@ JS_TESTS = r"""
   check("404 모델 안내", /모델/.test(G.errorMessage(404, '{"error":{"message":"model not found"}}')));
   check("503 혼잡 안내", /잠시/.test(G.errorMessage(503, '{"error":{"message":"overloaded"}}')));
   check("기타 오류 상태 노출", /Gemini 오류\(418\)/.test(G.errorMessage(418, "teapot")), G.errorMessage(418, "teapot"));
+
+  /* ---------------- 수식 윗줄(바)·위첨자·빼기 부호 (v1.2.6) ----------------
+   * 사용자 제보: 켤레복소수 ω̄ 의 윗줄이 사라지고(폰트가 결합문자를 못 그림),
+   * ω^2 의 ^ 가 그대로 찍혔다(그리스 문자 뒤 ^ 를 위첨자로 안 바꿈).
+   * 지금은 윗줄을 캔버스 선으로 직접 그리고, 그리스 문자 뒤 ^ 도 위첨자로 그린다. */
+  function kindsOf(segs) {
+    var map = { text: "t", sup: "^", sub: "_", frac: "/", over: "¯" };
+    return (segs || []).map(function (s) { return map[s.k] || s.k; }).join("");
+  }
+  function textsOf(segs) { return (segs || []).filter(function (s) { return s.k === "text"; })
+    .map(function (s) { return s.text; }).join(""); }
+  function oversOf(segs) { return (segs || []).filter(function (s) { return s.k === "over"; }); }
+  function supTexts(segs) { return (segs || []).filter(function (s) { return s.k === "sup"; })
+    .map(function (s) { return s.text; }).join(","); }
+
+  var om1 = M.parseLine("ω^2 - ω + 1 = 0");
+  check("그리스 문자 뒤 ^ → 위첨자", supTexts(om1) === "2" && textsOf(om1).indexOf("^") < 0 &&
+    textsOf(om1).indexOf("ω^2") < 0, kindsOf(om1));
+  check("빼기 부호(-) 보존", textsOf(om1).indexOf(" - ") >= 0, JSON.stringify(textsOf(om1)));
+
+  var om2 = M.parseLine("ω\u0304 + ω = -1, ω\u0304ω = 1");
+  check("결합문자 ω̄ → 윗줄 세그먼트", oversOf(om2).length === 2 && textsOf(om2).indexOf("\u0304") < 0,
+    kindsOf(om2));
+  check("윗줄 안 글자는 ω", oversOf(om2)[0] && oversOf(om2)[0].items[0].text === "ω");
+  check("ω̄ 문장의 -1 도 살아 있음", textsOf(om2).indexOf("= -1") >= 0, JSON.stringify(textsOf(om2)));
+
+  var om3 = M.parseLine("\\bar{\\omega}^2 - \\omega + 1 = 0");
+  check("LaTeX \\bar{\\omega} → 윗줄 + 위첨자", oversOf(om3).length === 1 && oversOf(om3)[0].items[0].text === "ω" &&
+    supTexts(om3) === "2" && textsOf(om3).indexOf(" - ") >= 0, kindsOf(om3));
+  var om4 = M.parseLine("\\overline{AB}");
+  check("LaTeX \\overline{AB} → 윗줄(두 글자)", oversOf(om4).length === 1 && oversOf(om4)[0].items.length === 1 &&
+    oversOf(om4)[0].items[0].text === "AB", kindsOf(om4));
+  var om5 = M.parseLine("\\overline{AB}의 길이");
+  check("선분 윗줄 뒤 문장 유지", oversOf(om5).length === 1 && textsOf(om5) === "의 길이", JSON.stringify(textsOf(om5)));
+  var om6 = M.parseLine("bar(ω) + overline(CD) = 1");
+  check("bar( ) · overline( ) 도 지원", oversOf(om6).length === 2 &&
+    oversOf(om6)[1].items[0].text === "CD", kindsOf(om6));
+  var om7 = M.parseLine("\u0008ar{ω}^2 + 1 = 0");   // JSON 이스케이프가 깨져 백스페이스로 들어온 경우
+  check("JSON 깨진 \\bar 복구(백스페이스)", oversOf(om7).length === 1 && supTexts(om7) === "2", kindsOf(om7));
+
+  /* 윗줄 픽셀 자리: ops 의 bar 가 글자 위쪽에 1.5~2px 로 놓이는지 */
+  var omLay = M.layout(M.parseLine("ω\u0304 + ω = -1"), { fsize: 17, weight: 600 });
+  var omBars = omLay.ops.filter(function (o) { return o.k === "bar"; });
+  var omFirstText = omLay.ops.filter(function (o) { return o.k === "text"; })[0];
+  check("윗줄이 선으로 그려짐(1.5~2px)", omBars.length === 1 && omBars[0].h >= 1.5 && omBars[0].h <= 2,
+    omBars.length + "개 h=" + (omBars[0] && omBars[0].h));
+  check("윗줄은 글자 위(기준선 위 · 어센더 밖)", omBars.length === 1 && omBars[0].y + omBars[0].h <= -13 + 0.5 &&
+    omBars[0].y < 0, JSON.stringify(omBars[0]));
+  check("윗줄이 글자 폭을 덮음", omBars.length === 1 && omBars[0].w >= 6 &&
+    omBars[0].x <= omFirstText.x + 0.5 && omBars[0].x + omBars[0].w >= omFirstText.x + 5,
+    JSON.stringify(omBars[0]) + " vs " + omFirstText.x);
+  check("윗줄만큼 줄 높이(asc)가 늘어남", omLay.asc >= 16, omLay.asc);
+
+  /* 제보 스크린샷의 제목·소문항이 그대로 그려지는지(^ 가 글자로 남지 않음) */
+  var omTitle = M.parseLine("x^3 = 1, x^3 = -1의 허근의 성질");
+  check("제목 x³ 두 번", supTexts(omTitle) === "3,3" && textsOf(omTitle).indexOf("^") < 0, kindsOf(omTitle));
+  var omLine = M.parseLine("① ω^3 = -1, ω̄^2 - ω̄ + 1 = 0");
+  check("소문항 ① 위첨자·윗줄·빼기 모두 반영", supTexts(omLine) === "3,2" && oversOf(omLine).length === 2 &&
+    textsOf(omLine).indexOf(" - ") >= 0 && textsOf(omLine).indexOf("^") < 0, kindsOf(omLine));
+
+  /* 줄바꿈해도 윗줄이 사라지지 않는다 */
+  var omWrap = M.wrap(M.parseLine("(1) 방정식 x^3 = 1의 한 허근이 ω 이면 (단, ω̄는 ω의 켤레복소수) ② ω̄ + ω = -1, ω̄ω = 1"),
+    360, { fsize: 17, weight: 600 });
+  var omWrapBars = 0;
+  omWrap.forEach(function (l) { omWrapBars += l.ops.filter(function (o) { return o.k === "bar"; }).length; });
+  check("줄바꿈해도 윗줄 유지", omWrap.length >= 2 && omWrapBars === 3, omWrap.length + "줄 · 선 " + omWrapBars);
+
+  /* 수식이 아닌 슬래시·밑줄은 그대로 (기존 동작 회귀) */
+  var omPlain = M.parseLine("A/B 남/여 2026/12/13 1/2/3 https://a.b/c")
+    .concat(M.parseLine("word_list"));
+  check("수식 아닌 슬래시·밑줄 그대로", omPlain.every(function (s) { return s.k === "text"; }), kindsOf(omPlain));
 
   /* ---------------- 이전 인쇄 ---------------- */
   var st = fakeStorage(0);
@@ -1854,6 +1925,16 @@ def file_checks(results):
     results.append(("수식 모듈(math.js)", "C15Math" in math_js and './math.js?v=' in html and './math.js?v=' in sw, ""))
     results.append(("본문 수식 렌더 연결", "richLines(body, maxW, fsize, 600)" in html and "drawRichLine(ln, pad, y, fsize, bodyFont)" in html, ""))
     results.append(("힌트 수식 렌더 연결", html.count("richLines(hint, maxW, hintFsize, 500)") == 2 and "function richHeight" in html, ""))
+    # v1.2.6 켤레복소수 바(ω̄) · 위첨자 · 빼기 부호
+    results.append(("윗줄(바) 렌더러(math.js)", "matchOverMacro" in math_js and "matchOverParen" in math_js and
+                    "seg.k === \"over\"" in math_js and "overThickness" in math_js and "isCombiningBar" in math_js, ""))
+    results.append(("윗줄은 캔버스 선으로 그림(2px)", "ops.push({ k: \"bar\", x: Math.round(x), y: top" in math_js and
+                    "overThickness: 2" in math_js and 'if (op.k === "bar") ctx.fillRect(' in html, ""))
+    results.append(("그리스 문자 뒤 ^·_ 도 윗·아래첨자", "canCarryScript" in math_js and
+                    "SCRIPT_BASE" in math_js and "\\u0370-\\u03FF" in math_js, ""))
+    results.append(("Gemini 프롬프트에 바·빼기 규칙(v1.2.6)", "bar(ω)" in gemini_js and "overline(AB)" in gemini_js and
+                    "켤레복소수·선분 위의 가로줄" in gemini_js and "빼기 부호(-)를 빠뜨리지 마" in gemini_js, ""))
+    results.append(("변형 프롬프트에도 바·빼기 규칙", "9-1) 켤레복소수·선분의 가로줄" in gemini_js, ""))
     results.append(("Gemini 기본 모델 3.5 Flash-Lite", 'const DEFAULT_MODEL = "gemini-3.5-flash-lite"' in gemini_js, ""))
     results.append(("모델 선택 4종(3.x)", all(f'<option value="{m}"' in html for m in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-flash-latest")), ""))
     results.append(("index 모델 안내 2.5 제거", "gemini-2.5" not in html, ""))
@@ -1978,6 +2059,108 @@ def file_checks(results):
                     "(variant ? VARIANT_RULES : PROBLEM_RULES)" in variant_js, ""))
 
 
+def math_pixel_checks(ctx, results):
+    """수식 윗줄(바) 픽셀 검증 (v1.2.6) — math.js ops 를 Pillow 로 실제 래스터해 본다.
+
+    사용자 제보 사진에서는 ω̄ 의 윗줄이 아예 사라져 있었다. 지금은 ops 에 bar 사각형이 들어가고
+    캔버스 fillRect 로 그리므로, 줄이 글자 위에 떠 있고 아래 글자와 붙지 않는지 픽셀로 본다.
+    """
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        print("  · Pillow 없음 → 수식 윗줄 픽셀 검증은 건너뜀 (pip install Pillow)")
+        return
+    font_path = None
+    for cand in ("/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                 "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"):
+        if pathlib.Path(cand).exists():
+            font_path = cand
+            break
+    if not font_path:
+        print("  · 그리스 문자 폰트 없음 → 수식 윗줄 픽셀 검증은 건너뜀")
+        return
+
+    def layout_of(text, fsize=17):
+        # 브라우저의 ctx.measureText(actualBoundingBoxAscent) 를 Pillow 폰트로 홍내 낸다
+        boxes = {}
+        for chunk in (text, "ω", "AB", "z", ""):
+            try:
+                bb = ImageFont.truetype(font_path, fsize).getbbox(chunk, anchor="ls")
+                asc = max(0, -bb[1]) if bb else 0
+            except Exception:
+                asc = 0
+            boxes[chunk] = asc
+        ctx.eval("globalThis.__mxBox = " + json.dumps(boxes))
+        ctx.eval("globalThis.__mxMeasureBox = function (t) { return { width: 0, asc: __mxBox[t] || 0 }; }")
+        ctx.set("__mx_text", text)
+        ctx.set("__mx_fs", fsize)
+        return json.loads(ctx.eval(
+            "JSON.stringify(C15Math.layout(C15Math.parseLine(__mx_text), "
+            "{fsize: __mx_fs, weight: 600, measureBox: __mxMeasureBox}))"
+        ))
+
+    def render(lay, fsize=17):
+        pad, base = 6, 70
+        img = Image.new("L", (240, 110), 255)
+        d = ImageDraw.Draw(img)
+        for op in lay["ops"]:
+            if op["k"] == "bar":
+                x0, y0 = pad + op["x"], base + op["y"]
+                d.rectangle([x0, y0, x0 + op["w"] - 1, y0 + op["h"] - 1], fill=0)
+            else:
+                m = re.search(r"(\d+)px", op["font"] or "")
+                fs = int(m.group(1)) if m else fsize
+                d.text((pad + op["x"], base + op["y"]), op["text"],
+                       font=ImageFont.truetype(font_path, fs), fill=0, anchor="ls")
+        return img, pad, base
+
+    def ink_in(img, x0, x1, y0, y1):
+        px = img.load()
+        return sum(1 for y in range(y0, y1) for x in range(x0, x1) if px[x, y] < 128)
+
+    # ① ω̄ (결합문자) — 글자 위 2px 선
+    for label, text in (("ω̄(결합문자)", "ω\u0304"),
+                        ("\\overline{AB}", "\\overline{AB}"),
+                        ("\\bar{\\omega}", "\\bar{\\omega}")):
+        lay = layout_of(text)
+        bars = [o for o in lay["ops"] if o["k"] == "bar"]
+        img, pad, base = render(lay)
+        ok = bool(bars)
+        detail = "선 없음"
+        if ok:
+            b = bars[0]
+            bx0, bx1 = pad + b["x"], pad + b["x"] + b["w"]
+            btop, bbot = base + b["y"], base + b["y"] + b["h"]
+            cover = ink_in(img, bx0, bx1, btop, bbot) / float(max(1, b["w"] * b["h"]))
+            above = ink_in(img, bx0, bx1, btop - 3, btop)
+            px = img.load()
+            glyph_top = None
+            for yy in range(bbot, base + 4):
+                if any(px[xx, yy] < 128 for xx in range(bx0, bx1)):
+                    glyph_top = yy
+                    break
+            gap_h = (glyph_top - bbot) if glyph_top is not None else 99
+            ok = cover >= 0.7 and above == 0 and 1 <= gap_h <= 3
+            detail = f"채움 {cover:.2f} · 위 {above}px · 글자까지 {gap_h}px"
+        results.append((f"수식 윗줄 픽셀: {label}", ok, detail))
+
+    # ② 위첨자 ω^2 — ^ 가 아니라 작은 2 가 올라가 있고, 빼기 부호가 찍힌다
+    lay = layout_of("ω^2 - ω + 1 = 0")
+    img, pad, base = render(lay)
+    sups = [o for o in lay["ops"] if o["k"] == "text" and "12px" in (o["font"] or "")]
+    texts = "".join(o["text"] for o in lay["ops"] if o["k"] == "text")
+    minus_ops = [o for o in lay["ops"] if o["k"] == "text" and "-" in o["text"]]
+    minus_ink = 0
+    if minus_ops:
+        mo = minus_ops[0]
+        mx = pad + mo["x"]                        # '-' 앞에 공백이 있으니 넉넉한 창으로 찾는다
+        minus_ink = ink_in(img, int(mx) + 2, int(mx) + 15, base - 7, base - 1)
+    results.append(("수식 픽셀: ω^2 위첨자·- 표시",
+                    bool(sups) and "^" not in texts and "-" in texts and minus_ink >= 3,
+                    f"작은글자 {len(sups)}개 · ^ {('^' in texts)} · - 잉크 {minus_ink}px"))
+
+
 def main(ctx=None):
     if ctx is None:
         ctx = quickjs.Context()
@@ -2007,6 +2190,7 @@ def main(ctx=None):
 
     qr_reference_checks(ctx, results)
     qr_opencv_checks(ctx, results)
+    math_pixel_checks(ctx, results)
     file_checks(results)
 
     fails = [r for r in results if not r[1]]
