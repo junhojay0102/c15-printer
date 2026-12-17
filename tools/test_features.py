@@ -14,8 +14,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VERSION = "1.2.4"
-CACHE = "c15-printer-v25"
+VERSION = "1.2.5"
+CACHE = "c15-printer-v26"
 
 JS_BOOT = r"""
 var __out = [];
@@ -542,6 +542,99 @@ JS_TESTS = r"""
   var er2 = rgbaFromGray(40, 40, function () { return 40; });
   E.applyStrokes(er2, [E.newStroke(4)]);
   check("빈 획은 아무것도 안 칠함", grayAt(er2, 20, 20) === 40);
+
+  /* ---------------- v1.2.5: 지우개 + 강한 대비 — 지운 자리 경계에 검은 테두리 금지 ----------------
+   * 흰색을 칠한 사진을 이진화하면 흰 영역이 국소 평균을 밝혀 주변 종이가 굵은 검은 테두리로
+   * 번졌다(사용자 제보). 고친 경로는 ① 이진화는 '지우기 전' 사진으로, ② 지운 자리는 마지막에
+   * 순백으로 덮는다(E.scanMasked). 아래는 그 두 가지를 픽셀 단위로 확인한다. */
+  var ew = 300, eh = 220;
+  var page = rgbaFromGray(ew, eh, function (x, y) {
+    if (x > 16 && x < 150 && y > 30 && y < 52) return 32;        // 인쇄 글씨(진한 잉크)
+    if (y === 90 + (x % 5)) return 120;                          // 지울 연한 필기
+    if (x > 40 && x < 250 && y > 150 && y < 176) return 60;      // 채운 도형
+    return 198 + ((x * 7 + y * 13) % 14);                        // 종이 결
+  });
+  var eStroke = E.newStroke(15);
+  E.addPoint(eStroke, 30, 96);
+  E.addPoint(eStroke, 270, 96);
+  var eStrokes = [eStroke];
+
+  function maskedImage(w, h, strokes, expand) {
+    var m = rgbaFromGray(w, h, function () { return 0; });
+    E.maskWhite(m, strokes, { expand: expand });
+    return m;
+  }
+  function outsideDiff(im, base, mask) {
+    var n = 0;
+    for (var y = 0; y < im.height; y++) for (var x = 0; x < im.width; x++) {
+      if (grayAt(mask, x, y) === 255) continue;
+      if (grayAt(im, x, y) !== grayAt(base, x, y)) n++;
+    }
+    return n;
+  }
+  function notWhiteInside(im, mask) {
+    var n = 0;
+    for (var y = 0; y < im.height; y++) for (var x = 0; x < im.width; x++) {
+      if (grayAt(mask, x, y) === 255 && grayAt(im, x, y) !== 255) n++;
+    }
+    return n;
+  }
+  /* 지우개는 픽셀을 밝게만 한다 — 지운 결과가 원본 보정보다 어두운(검은) 픽셀 = 테두리 번짐 */
+  function darkerCount(im, base) {
+    var n = 0;
+    for (var y = 0; y < im.height; y++) for (var x = 0; x < im.width; x++) {
+      if (grayAt(im, x, y) < grayAt(base, x, y)) n++;
+    }
+    return n;
+  }
+
+  [[ "pencil", 60], ["pencil", 100], ["document", 60], ["document", 30]].forEach(function (mo) {
+    var tag = "지우개+" + mo[0] + "/" + mo[1];
+    var base = SC.processScan(page, { mode: mo[0], strength: mo[1] });
+    var got = E.scanMasked(page, eStrokes, { mode: mo[0], strength: mo[1], labelWidth: 384 });
+    var mask = maskedImage(ew, eh, eStrokes, 2);
+    check(tag + ": 지운 자리 안 검은 픽셀 0", notWhiteInside(got.processed, mask) === 0,
+      notWhiteInside(got.processed, mask));
+    check(tag + ": 지운 자리 밖은 원본 보정과 똑같음(테두리 번짐 없음)", outsideDiff(got.processed, base, mask) === 0,
+      outsideDiff(got.processed, base, mask));
+    check(tag + ": 원본보다 어두워진 픽셀 0", darkerCount(got.processed, base) === 0, darkerCount(got.processed, base));
+    var baseLabel = SC.toWidth(base, 384);
+    var lm = maskedImage(got.label.width, got.label.height,
+      E.scaleStrokes(eStrokes, got.label.width / ew, got.label.height / eh), 2);
+    check(tag + ": 라벨(384px) 지운 자리 안 검은 픽셀 0", notWhiteInside(got.label, lm) === 0,
+      notWhiteInside(got.label, lm));
+    check(tag + ": 라벨(384px)에 새로 검어진 픽셀 0(지운 자리 경계 1px 포함)", darkerCount(got.label, baseLabel) === 0,
+      darkerCount(got.label, baseLabel));
+  });
+
+  /* 직접 이진화(임계값 슬라이더)에서도 같다 */
+  var baseBin = SC.binarizeThreshold(page, 150);
+  var gotBin = E.scanMasked(page, eStrokes, { threshold: 150, labelWidth: 384 });
+  var maskBin = maskedImage(ew, eh, eStrokes, 2);
+  check("지우개+직접 이진화: 지운 자리 안 검은 픽셀 0", notWhiteInside(gotBin.processed, maskBin) === 0,
+    notWhiteInside(gotBin.processed, maskBin));
+  check("지우개+직접 이진화: 밖은 그대로", outsideDiff(gotBin.processed, baseBin, maskBin) === 0,
+    outsideDiff(gotBin.processed, baseBin, maskBin));
+  check("지우개+직접 이진화: 라벨에 새로 검어진 픽셀 0",
+    darkerCount(gotBin.label, SC.toWidth(baseBin, 384)) === 0,
+    darkerCount(gotBin.label, SC.toWidth(baseBin, 384)));
+
+  /* 예전 경로(흰색을 먼저 칠한 사진을 이진화)는 지운 자리 곁이 검게 번졌다 — 회귀 감시용 */
+  var erasedPage = { width: ew, height: eh, data: new Uint8ClampedArray(page.data) };
+  E.applyStrokes(erasedPage, eStrokes);
+  [["document", 60], ["document", 30], ["dither", 60]].forEach(function (mo) {
+    var oldPath = SC.processScan(erasedPage, { mode: mo[0], strength: mo[1] });
+    var base = SC.processScan(page, { mode: mo[0], strength: mo[1] });
+    check("예전 경로(흰색 먼저 칠하고 이진화)는 테두리 번짐(" + mo[0] + "/" + mo[1] + ")",
+      darkerCount(oldPath, base) > 0, darkerCount(oldPath, base));
+  });
+
+  /* 좌표 변환 헬퍼 */
+  var offs = E.offsetStrokes([{ id: 1, r: 4, pts: [[10, 20]] }], -4, 6)[0];
+  check("획 좌표 옮기기(자르기 원점 빼기)", offs.pts[0][0] === 6 && offs.pts[0][1] === 26, JSON.stringify(offs.pts[0]));
+  var sc2 = E.scaleStrokes([{ id: 1, r: 10, pts: [[100, 50]] }], 0.5, 0.25)[0];
+  check("획 좌표·반지름 줄이기(라벨 배율)", sc2.pts[0][0] === 50 && sc2.pts[0][1] === 12.5 && Math.abs(sc2.r - 3.75) < 1e-9,
+    JSON.stringify(sc2));
 
   /* ---------------- MXW01 자동 연결(protocol.js) ---------------- */
   var PR = globalThis.C15Proto;
@@ -1651,6 +1744,25 @@ def file_checks(results):
                     "paintLabelWhite(p, r, prev)" in html and "preview.getContext(\"2d\")" in html, ""))
     results.append(("지우개 좌표 변환(erase.js)", "function mapPoint(" in erase_js and "function mapRadius(" in erase_js, ""))
 
+    # v1.2.5 지우개 검은 테두리 수정 · AI 컬러 원본 전송
+    results.append(("이진화는 지우기 전 사진으로(테두리 번짐 방지)",
+                    html.index("const croppedClean = SCAN.cropRect(rotated, box);") <
+                    html.index("ERASE.applyStrokes(rotated, ed.strokes);") and
+                    "ERASE.scanMasked(croppedClean, cropStrokes" in html and
+                    "ERASE.offsetStrokes(ed.strokes, -box.x, -box.y)" in html, ""))
+    results.append(("지운 자리는 마지막에 순백으로 덮기(erase.js)",
+                    "function maskWhite(" in erase_js and "function scanMasked(" in erase_js and
+                    "function offsetStrokes(" in erase_js and "function scaleStrokes(" in erase_js and
+                    "maskWhite, offsetStrokes, scaleStrokes, scanMasked" in erase_js, ""))
+    results.append(("라벨 크기에서도 한 번 더 마스킹", "maskWhite(label, scaleStrokes(list, sx, sy)" in erase_js, ""))
+    results.append(("AI로 만들기는 흑백 라벨이 아니라 컬러 원본 전송",
+                    'ed.geminiPayload = () => ed.colorPayload(1600, 0.92)' in html and
+                    'ed.restorePayload = () => ed.colorPayload(1536, 0.9)' in html and
+                    "ed.processedCanvas.toDataURL" not in html and
+                    'mime: "image/jpeg"' in html, ""))
+    results.append(("AI 전송 사진은 자르기·회전·지우개 반영", "ed.colorPayload = (maxSide, quality)" in html and
+                    "if (!ed.croppedRaw) return null;" in html, ""))
+
     # MXW01 자동 연결
     results.append(("Web Bluetooth getDevices 자동 연결", "navigator.bluetooth.getDevices" in html and
                     "findKnownMxw01" in html and "pickSingleMxw01" in html, ""))
@@ -1702,7 +1814,9 @@ def file_checks(results):
     results.append(("이진화 함수(scan.js)", "function binarizeThreshold" in scan_js and "binarizeThreshold" in scan_js.split("root.C15Scan")[-1], ""))
     results.append(("이진화 슬라이더 60~220(AI·이미지)", html.count('id="ai-thresh"') == 1 and html.count('id="img-thresh"') == 1 and html.count('min="60" max="220"') == 2, ""))
     results.append(("이진화 자동 복귀", 'id="ai-thresh-auto"' in html and 'id="img-thresh-auto"' in html, ""))
-    results.append(("임계값 직접 모드", "threshMode === \"manual\"" in html and "SCAN.binarizeThreshold(cropped" in html, ""))
+    results.append(("임계값 직접 모드", "threshMode === \"manual\"" in html and
+                    "threshold: ed.threshMode === \"manual\" ? ed.threshold : null" in html and
+                    "ERASE.scanMasked(croppedClean" in html, ""))
 
     # 회독 체크박스 · 절취선
     results.append(("회독 체크박스 토글", 'id="ai-rounds"' in html and 'id="txt-rounds"' in html and "□ 1차  □ 2차  □ 3차" in html, ""))

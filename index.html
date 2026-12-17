@@ -955,7 +955,7 @@
 
   <footer class="app-footer">
     <div class="foot-left">
-      <span class="ver-text" id="app-version">v1.2.4</span>
+      <span class="ver-text" id="app-version">v1.2.5</span>
       <span class="ver-text" id="engine-version" style="opacity:.55">엔진 …</span>
       <button id="diag-chip" class="diag-chip" type="button" title="진단 코드 전체 복사">C15D1.…</button>
     </div>
@@ -965,22 +965,22 @@
   </footer>
 </div>
 
-<script src="./protocol.js?v=1.2.4"></script>
-<script src="./qr.js?v=1.2.4"></script>
-<script src="./scan.js?v=1.2.4"></script>
-<script src="./erase.js?v=1.2.4"></script>
-<script src="./crop.js?v=1.2.4"></script>
-<script src="./restore.js?v=1.2.4"></script>
-<script src="./gemini.js?v=1.2.4"></script>
-<script src="./jsqr.js?v=1.2.4"></script>
-<script src="./qscan.js?v=1.2.4"></script>
-<script src="./history.js?v=1.2.4"></script>
-<script src="./math.js?v=1.2.4"></script>
-<script src="./graph.js?v=1.2.4"></script>
-<script src="./keys.js?v=1.2.4"></script>
+<script src="./protocol.js?v=1.2.5"></script>
+<script src="./qr.js?v=1.2.5"></script>
+<script src="./scan.js?v=1.2.5"></script>
+<script src="./erase.js?v=1.2.5"></script>
+<script src="./crop.js?v=1.2.5"></script>
+<script src="./restore.js?v=1.2.5"></script>
+<script src="./gemini.js?v=1.2.5"></script>
+<script src="./jsqr.js?v=1.2.5"></script>
+<script src="./qscan.js?v=1.2.5"></script>
+<script src="./history.js?v=1.2.5"></script>
+<script src="./math.js?v=1.2.5"></script>
+<script src="./graph.js?v=1.2.5"></script>
+<script src="./keys.js?v=1.2.5"></script>
 <script>
 (() => {
-  const APP_VERSION = "1.2.4";
+  const APP_VERSION = "1.2.5";
   const DIAG_PREFIX = "C15D1.";
   const WIDTH = 384;
   const BYTES_PER_ROW = 48;
@@ -1354,10 +1354,14 @@
       try {
         const rotated = drawRotated(ed.source, ed.rotation, 1200);
         ed.rotatedSize = { width: rotated.width, height: rotated.height };
-        ERASE.applyStrokes(rotated, ed.strokes);
-        updateCropStage(rotated);
         const box = cropBoxFor(rotated);
         ed.cropBox = box;
+        /* 이진화는 지우개를 칠하기 '전' 사진으로 한다(v1.2.5).
+         * 흰색을 먼저 칠한 사진을 이진화하면 지운 영역이 국소 평균을 밝혀 주변 종이가
+         * 굵은 검은 테두리로 번졌다. 지운 자리는 모든 필터가 끝난 마지막에 다시 덮는다. */
+        const croppedClean = SCAN.cropRect(rotated, box);
+        ERASE.applyStrokes(rotated, ed.strokes);
+        updateCropStage(rotated);
         const cropped = SCAN.cropRect(rotated, box);
         if (cropped.width < 8 || cropped.height < 8) {
           drawEmptyForTab(o.tab || prefix);
@@ -1365,11 +1369,16 @@
           return;
         }
         ed.croppedRaw = cropped;
-        const processed = ed.threshMode === "manual"
-          ? SCAN.binarizeThreshold(cropped, ed.threshold)
-          : SCAN.processScan(cropped, { mode: ed.mode, strength: Number(strength.value) });
+        const cropStrokes = ERASE.offsetStrokes(ed.strokes, -box.x, -box.y);
+        const scanned = ERASE.scanMasked(croppedClean, cropStrokes, {
+          mode: ed.mode,
+          strength: Number(strength.value),
+          threshold: ed.threshMode === "manual" ? ed.threshold : null,
+          labelWidth: WIDTH
+        });
+        const processed = scanned.processed;
         ed.processedCanvas = canvasFromImage(processed);
-        const label = SCAN.toWidth(processed, WIDTH);
+        const label = scanned.label;
         ed.labelCanvas = canvasFromImage(label);
         ed.labelSize = { width: label.width, height: label.height };
 
@@ -1571,12 +1580,16 @@
     ed.hasPhoto = () => Boolean(ed.source && ed.labelCanvas);
     ed.clearStrokes = () => { ed.strokes = ERASE.reset(); renderNow(); };
     ed.strokeCount = () => ed.strokes.length;
-    /** 유료 복원으로 보낼 사진: 지금 회전·자르기(·지우개) 상태의 원본색 사진, 긴 변 1536px JPEG */
-    ed.restorePayload = () => {
+    /**
+     * AI(Gemini) · 유료 복원(WaveSpeedAI)으로 보낼 사진: 지금 회전·자르기(·지우개) 상태의
+     * '원본색' 고해상도 사진(v1.2.5). 흑백 이진화한 라벨을 보내면 수학 지수·밑·작은 기호가
+     * 뭉개져서 읽지 못하므로 컬러 원본을 보낸다.
+     */
+    ed.colorPayload = (maxSide, quality) => {
       if (!ed.croppedRaw) return null;
       const src = canvasFromImage(ed.croppedRaw);
-      const maxSide = 1536;
-      const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+      const side = Math.max(320, Math.round(Number(maxSide) || 1600));
+      const k = Math.min(1, side / Math.max(src.width, src.height));
       const w = Math.max(1, Math.round(src.width * k));
       const h = Math.max(1, Math.round(src.height * k));
       const t = document.createElement("canvas");
@@ -1586,9 +1599,11 @@
       g.fillStyle = "#fff";
       g.fillRect(0, 0, w, h);
       g.drawImage(src, 0, 0, w, h);
-      const url = t.toDataURL("image/jpeg", 0.9);
+      const url = t.toDataURL("image/jpeg", quality == null ? 0.92 : quality);
       return { base64: url.slice(url.indexOf(",") + 1), mime: "image/jpeg", width: w, height: h };
     };
+    /** 유료 복원으로 보낼 사진: 지금 회전·자르기(·지우개) 상태의 원본색 사진, 긴 변 1536px JPEG */
+    ed.restorePayload = () => ed.colorPayload(1536, 0.9);
     /**
      * 라벨에 넣을 '원본 사진 그림' 캔버스.
      *  box(0~1)가 있으면 그 부분만, 없으면 보정한 사진 전체를 360px 폭(최대 220px 높이)으로.
@@ -1615,11 +1630,8 @@
       const scaled = SCAN.resize(piece, Math.max(8, tw), Math.max(8, th));
       return canvasFromImage(scaled);
     };
-    ed.geminiPayload = () => {
-      if (!ed.processedCanvas) return null;
-      const url = ed.processedCanvas.toDataURL("image/png");
-      return { base64: url.slice(url.indexOf(",") + 1), mime: "image/png" };
-    };
+    /** AI로 보낼 사진: 컬러 원본(자르기·회전·지우개 반영), 긴 변 1600px JPEG (v1.2.5) */
+    ed.geminiPayload = () => ed.colorPayload(1600, 0.92);
     ed.cropRect = () => ({ x: ed.crop.x, y: ed.crop.y, w: ed.crop.w, h: ed.crop.h });
     return ed;
   }

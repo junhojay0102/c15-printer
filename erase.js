@@ -9,6 +9,10 @@
  *  C15Erase.applyStrokes(img, strokes) 여러 획
  *  C15Erase.transformStrokes(strokes, deg, w, h)  회전(시계방향 90° 단위) 시 좌표 변환
  *  C15Erase.mapPoint(x, y, rect, to)   회전본 좌표 → 라벨 미리보기 좌표(지우개 실시간 동기용)
+ *  C15Erase.offsetStrokes(strokes, dx, dy)  획 좌표 옮기기(회전본 → 자른 사진)
+ *  C15Erase.scaleStrokes(strokes, sx, sy)   획 좌표·반지름 줄이기(자른 사진 → 라벨)
+ *  C15Erase.maskWhite(img, strokes, opts)   지운 자리만 순백으로 덮기(마지막 단계)
+ *  C15Erase.scanMasked(clean, strokes, opts) 지우기 전 사진으로 이진화 + 마지막 마스킹
  *  C15Erase.undo(strokes) / reset()    마지막 획 빼기 / 전체 비우기
  */
 (function (root) {
@@ -52,10 +56,10 @@
     return stroke;
   }
 
-  /** 원 하나를 흰색으로. 이미지 경계를 넘는 픽셀은 건드리지 않는다(행 넘김 방지). */
-  function stampCircle(img, cx, cy, r) {
-    const w = img.width, h = img.height, d = img.data;
+  /** 원 하나를 value(기본 255)로. 이미지 경계를 넘는 픽셀은 건드리지 않는다(행 넘김 방지). */
+  function paintDisk(w, h, d, cx, cy, r, value) {
     const rad = Math.max(1, r);
+    const v = value == null ? 255 : value;
     const x0 = Math.max(0, Math.floor(cx - rad));
     const x1 = Math.min(w - 1, Math.ceil(cx + rad));
     const y0 = Math.max(0, Math.floor(cy - rad));
@@ -67,32 +71,44 @@
         const dx = x - cx;
         if (dx * dx + dy * dy > r2) continue;
         const p = (y * w + x) * 4;
-        d[p] = 255;
-        d[p + 1] = 255;
-        d[p + 2] = 255;
+        d[p] = v;
+        d[p + 1] = v;
+        d[p + 2] = v;
         d[p + 3] = 255;
+      }
+    }
+  }
+
+  function stampCircle(img, cx, cy, r) {
+    paintDisk(img.width, img.height, img.data, cx, cy, r, 255);
+  }
+
+  /** 획 경로를 따라 반지름 r 인 원을 촘촘히 찍는다(원 사이가 벌어지지 않게). */
+  function walkStroke(stroke, r, stamp) {
+    const pts = (stroke && stroke.pts) || [];
+    if (!pts.length) return;
+    const rad = Math.max(1, r || 1);
+    if (pts.length === 1) {
+      stamp(pts[0][0], pts[0][1], rad);
+      return;
+    }
+    const step = Math.max(1, rad / 2);
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1][0], ay = pts[i - 1][1];
+      const bx = pts[i][0], by = pts[i][1];
+      const dx = bx - ax, dy = by - ay;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const n = Math.max(1, Math.ceil(dist / step));
+      for (let k = 0; k <= n; k++) {
+        stamp(ax + dx * k / n, ay + dy * k / n, rad);
       }
     }
   }
 
   function applyStroke(img, stroke) {
     if (!img || !stroke || !stroke.pts || !stroke.pts.length) return img;
-    const r = Math.max(1, stroke.r || 1);
-    const pts = stroke.pts;
-    if (pts.length === 1) {
-      stampCircle(img, pts[0][0], pts[0][1], r);
-      return img;
-    }
-    const step = Math.max(1, r / 2); // 원 사이가 벌어지지 않게 촘촘히
-    for (let i = 1; i < pts.length; i++) {
-      const ax = pts[i - 1][0], ay = pts[i - 1][1];
-      const bx = pts[i][0], by = pts[i][1];
-      const dist = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-      const n = Math.max(1, Math.ceil(dist / step));
-      for (let k = 0; k <= n; k++) {
-        stampCircle(img, ax + (bx - ax) * k / n, ay + (by - ay) * k / n, r);
-      }
-    }
+    const w = img.width, h = img.height, d = img.data;
+    walkStroke(stroke, stroke.r || 1, (x, y, r) => paintDisk(w, h, d, x, y, r, 255));
     return img;
   }
 
@@ -101,6 +117,77 @@
     const list = strokes || [];
     for (let i = 0; i < list.length; i++) applyStroke(img, list[i]);
     return img;
+  }
+
+  /**
+   * 지운 자리만 순백으로 덮는다 — 이진화·대비·디더링이 모두 끝난 '마지막'에 부른다(v1.2.5).
+   *  흰색을 먼저 칠한 뒤 이진화하면 흰 영역이 국소 평균을 밝혀 주변 종이가 검은 테두리로
+   *  번지므로, 이진화는 지우기 전 사진으로 하고 지운 자리는 여기서 다시 한 번 지운다.
+   *  expand: 덮는 반지름에 더할 여유(px). 경계에 회색·검은 픽셀이 1px도 남지 않게.
+   */
+  function maskWhite(img, strokes, opts) {
+    if (!img || !img.data) return img;
+    const o = opts || {};
+    const expand = Math.max(0, Number(o.expand) || 0);
+    const value = o.value == null ? 255 : Math.max(0, Math.min(255, Math.round(Number(o.value))));
+    const w = img.width, h = img.height, d = img.data;
+    const list = strokes || [];
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      if (!s || !s.pts || !s.pts.length) continue;
+      walkStroke(s, (s.r || 1) + expand, (x, y, r) => paintDisk(w, h, d, x, y, r, value));
+    }
+    return img;
+  }
+
+  /** 획을 (dx, dy) 만큼 옮긴 사본 (회전본 좌표 → 자른 사진 좌표) */
+  function offsetStrokes(strokes, dx, dy) {
+    const ox = Number(dx) || 0, oy = Number(dy) || 0;
+    return (strokes || []).map((s) => ({
+      id: s.id,
+      r: s.r,
+      pts: s.pts.map((p) => [p[0] + ox, p[1] + oy])
+    }));
+  }
+
+  /** 획 좌표·반지름을 배율만큼 줄인 사본 (자른 사진 좌표 → 라벨 좌표). 반지름은 두 배율 평균. */
+  function scaleStrokes(strokes, sx, sy) {
+    const kx = Number(sx) > 0 ? Number(sx) : 1;
+    const ky = Number(sy) > 0 ? Number(sy) : 1;
+    const kr = (kx + ky) / 2;
+    return (strokes || []).map((s) => ({
+      id: s.id,
+      r: Math.max(0.5, (s.r || 0) * kr),
+      pts: s.pts.map((p) => [p[0] * kx, p[1] * ky])
+    }));
+  }
+
+  /**
+   * 지우개를 반영한 스캔 한 번(v1.2.5).
+   *   clean : 자르기만 한(지우개를 칠하기 전) 사진
+   *   strokes: 그 사진 좌표계의 획
+   *   opts  : { mode, strength, threshold, labelWidth, expand, labelExpand }
+   *            threshold 가 있으면 '직접 이진화', 없으면 보정 프리셋(mode·strength)
+   *   → { processed, label }  (label 은 labelWidth 폭으로 줄인 라벨용 흑백)
+   */
+  function scanMasked(clean, strokes, opts) {
+    const SC = root.C15Scan;
+    if (!SC || !clean) return { processed: null, label: null };
+    const o = opts || {};
+    const list = strokes || [];
+    const processed = o.threshold != null
+      ? SC.binarizeThreshold(clean, o.threshold)
+      : SC.processScan(clean, { mode: o.mode, strength: o.strength });
+    maskWhite(processed, list, { expand: o.expand == null ? 2 : o.expand });
+    let label = null;
+    if (o.labelWidth) {
+      label = SC.toWidth(processed, o.labelWidth);
+      const sx = label.width / Math.max(1, clean.width);
+      const sy = label.height / Math.max(1, clean.height);
+      // 줄이면서 경계가 다시 회색으로 번지므로 라벨 크기에서 한 번 더 덮는다
+      maskWhite(label, scaleStrokes(list, sx, sy), { expand: o.labelExpand == null ? 2 : o.labelExpand });
+    }
+    return { processed, label };
   }
 
   function cloneStrokes(strokes) {
@@ -199,7 +286,8 @@
   root.C15Erase = {
     SIZES, sizeInfo, radiusFor,
     newStroke, addPoint,
-    stampCircle, applyStroke, applyStrokes,
+    stampCircle, walkStroke, applyStroke, applyStrokes,
+    maskWhite, offsetStrokes, scaleStrokes, scanMasked,
     cloneStrokes, transformStrokes, mapPoint, mapRadius,
     undo, reset, countPoints, strokeBounds
   };
